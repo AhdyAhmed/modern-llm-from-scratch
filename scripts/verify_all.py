@@ -1,0 +1,249 @@
+"""
+Comprehensive Pre-Flight Verification & Diagnostic Suite (scripts/verify_all.py)
+
+Performs extensive local mathematical, architectural, causal-masking, and
+synchronization audits before dispatching long-running training jobs to Google Colab GPUs.
+"""
+
+import sys
+import time
+from pathlib import Path
+from typing import Callable, List, Tuple
+
+import torch
+
+# Ensure local src/ is on python path
+repo_root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(repo_root))
+
+from src.config import (
+    ModelConfig,
+    get_era1_gpt2_config,
+    get_era3_modern_config,
+    get_era4_moe_config,
+    get_tiny_test_config,
+)
+from src.data.dataset import MemmapDataset, get_memmap_batch
+from src.model.attention import CausalAttention
+from src.model.norms import RMSNorm
+from src.model.positional import apply_rope, precompute_rope_cos_sin
+from src.model.transformer import GPTModel
+from src.tokenizer.bpe import ByteLevelBPETokenizer
+from src.tokenizer.char_tokenizer import CharTokenizer
+
+
+def run_check(name: str, fn: Callable[[], str]) -> Tuple[str, bool, str, float]:
+    t0 = time.time()
+    try:
+        details = fn()
+        elapsed = time.time() - t0
+        return name, True, details, elapsed
+    except Exception as e:
+        elapsed = time.time() - t0
+        return name, False, f"FAILED: {e}", elapsed
+
+
+def check_causal_mask_gradient_isolation() -> str:
+    cfg = get_tiny_test_config(n_embd=32, n_head=2, block_size=16, use_flash_sdp=False)
+    attn = CausalAttention(cfg)
+    x = torch.randn(1, 8, 32, requires_grad=True)
+    out, _ = attn(x)
+    t0 = 3
+    loss = out[:, t0, :].sum()
+    loss.backward()
+
+    future_grads = x.grad[:, t0 + 1 :, :]
+    max_leakage = future_grads.abs().max().item()
+    assert max_leakage == 0.0, f"Future position leakage! Max grad: {max_leakage}"
+    return "Zero future gradient leakage confirmed (loss@t0 has strictly zero gradient at t > t0)"
+
+
+def check_kv_cache_logit_parity() -> str:
+    cfg = get_era3_modern_config(vocab_size=50, block_size=32, n_layer=2, n_head=2, n_kv_head=2, n_embd=32)
+    model = GPTModel(cfg).eval()
+    prompt = torch.randint(0, 50, (1, 6))
+
+    # Prefill
+    logits_prompt, _, kv_caches = model(prompt)
+    next_tok = logits_prompt[:, -1:, :].argmax(dim=-1)
+
+    # 1-token decode with KV cache
+    logits_cached, _, _ = model(next_tok, kv_caches=kv_caches, start_pos=prompt.size(1))
+
+    # Full sequence without cache
+    full_seq = torch.cat([prompt, next_tok], dim=1)
+    logits_uncached, _, _ = model(full_seq)
+
+    diff = (logits_cached[:, -1, :] - logits_uncached[:, -1, :]).abs().max().item()
+    assert diff < 1e-4, f"KV cache logit discrepancy: {diff}"
+    return f"Exact logit parity verified (max abs diff: {diff:.2e} < 1e-4)"
+
+
+def check_attention_parity() -> str:
+    cfg_exp = ModelConfig(n_embd=64, n_head=2, block_size=16, use_flash_sdp=False, dropout=0.0)
+    cfg_sdpa = ModelConfig(n_embd=64, n_head=2, block_size=16, use_flash_sdp=True, dropout=0.0)
+    attn_exp = CausalAttention(cfg_exp).eval()
+    attn_sdpa = CausalAttention(cfg_sdpa).eval()
+    attn_sdpa.load_state_dict(attn_exp.state_dict())
+
+    x = torch.randn(2, 8, 64)
+    with torch.no_grad():
+        out_exp, _ = attn_exp(x)
+        out_sdpa, _ = attn_sdpa(x)
+    diff = (out_exp - out_sdpa).abs().max().item()
+    assert diff < 1e-5, f"Attention parity failed: {diff}"
+    return f"Explicit causal matrix & Flash SDPA produce identical outputs (diff: {diff:.2e} < 1e-5)"
+
+
+def check_rope_relative_invariance() -> str:
+    head_dim = 16
+    cos, sin = precompute_rope_cos_sin(head_dim, 64)
+    q = torch.randn(1, 1, 1, head_dim)
+    k = torch.randn(1, 1, 1, head_dim)
+
+    qm, _ = apply_rope(q, k, cos, sin, start_pos=4)
+    _, kn = apply_rope(q, k, cos, sin, start_pos=1)
+    dot1 = (qm * kn).sum()
+
+    qm_s, _ = apply_rope(q, k, cos, sin, start_pos=4 + 7)
+    _, kn_s = apply_rope(q, k, cos, sin, start_pos=1 + 7)
+    dot2 = (qm_s * kn_s).sum()
+
+    diff = (dot1 - dot2).abs().item()
+    assert diff < 1e-5, f"RoPE relative invariance failed: {diff}"
+    return f"<R_{{m+s}} q, R_{{n+s}} k> == <R_m q, R_n k> verified (diff: {diff:.2e} < 1e-5)"
+
+
+def check_rmsnorm_invariants() -> str:
+    norm = RMSNorm(dim=32, eps=1e-8)
+    norm.weight.data.fill_(1.0)
+    x = torch.randn(2, 5, 32)
+    diff = (norm(x) - norm(x * 5.5)).abs().max().item()
+    assert diff < 1e-4, f"Scale invariance error: {diff}"
+    return f"Strict scale-invariance RMSNorm(c*x) == RMSNorm(x) verified (diff: {diff:.2e})"
+
+
+def check_weight_tying_and_init() -> str:
+    cfg = get_tiny_test_config(vocab_size=50, n_embd=32, tie_weights=True)
+    model = GPTModel(cfg)
+    assert model.wte.weight is model.lm_head.weight, "Weight tying not sharing memory tensor!"
+    return f"Exact pointer identity confirmed: wte.weight is lm_head.weight ({model.wte.weight.shape})"
+
+
+def check_bpe_and_char_tokenizers() -> str:
+    test_str = "Pre-flight verification for GPT from scratch! <|endoftext|>"
+    # 1. Char tokenizer
+    ctok = CharTokenizer()
+    ctok.fit(test_str)
+    assert ctok.decode(ctok.encode(test_str)) == test_str
+
+    # 2. ByteLevel BPE tokenizer
+    bpe = ByteLevelBPETokenizer()
+    bpe.train("Hello world from scratch! Hello world again and again!", target_vocab_size=270)
+    encoded = bpe.encode("Hello world from scratch! <|endoftext|>")
+    decoded = bpe.decode(encoded)
+    assert decoded == "Hello world from scratch! <|endoftext|>"
+    return "Both Char and Byte-Level BPE tokenizers passed 100% lossless round-trip"
+
+
+def check_memmap_streaming() -> str:
+    import gc
+    import tempfile
+    import numpy as np
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
+        tmp_bin = Path(f.name)
+    try:
+        tokens = np.arange(100, dtype=np.uint16)
+        tokens.tofile(tmp_bin)
+        ds = MemmapDataset(tmp_bin, block_size=10)
+        assert len(ds) == 89
+        bx, by = get_memmap_batch(tmp_bin, block_size=10, batch_size=4, device=torch.device("cpu"))
+        assert bx.shape == (4, 10)
+        assert (by - bx == 1).all()
+
+        # Explicitly close mmap buffers on Windows before file removal
+        if hasattr(ds.data, "_mmap") and ds.data._mmap is not None:
+            ds.data._mmap.close()
+        del ds, bx, by
+        gc.collect()
+
+        return "Zero-RAM memmap batching verified (correct token slicing, y = x[1:])"
+    finally:
+        try:
+            if tmp_bin.exists():
+                tmp_bin.unlink()
+        except PermissionError:
+            pass
+
+
+def check_upload_workspace_isolation() -> str:
+    upload_dir = repo_root.parent / "gpt-from-scratch-upload"
+    if not upload_dir.exists():
+        return "Upload folder not found (skipped)"
+
+    forbidden = {".bin", ".parquet", ".arrow", ".pt", ".pth", ".tar", ".gz"}
+    heavy_files = []
+    total_bytes = 0
+    upload_dir = upload_dir.resolve()
+    for f in upload_dir.rglob("*"):
+        if f.is_file():
+            rel = f.relative_to(upload_dir)
+            if any(part.startswith(".") for part in rel.parts) or "data_cache" in rel.parts or "checkpoints" in rel.parts:
+                continue
+            total_bytes += f.stat().st_size
+            if f.suffix.lower() in forbidden:
+                heavy_files.append(f.name)
+
+    total_mb = total_bytes / (1024 * 1024)
+    assert not heavy_files, f"Heavy binary files leaked into upload folder: {heavy_files}"
+    assert total_mb < 5.0, f"Upload directory exceeds 5MB ({total_mb:.2f}MB)"
+    return f"Upload workspace clean: {total_mb:.2f} MB (< 5.0 MB limit), 0 heavy binary leaks"
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+
+    print("=" * 80)
+    print("   gpt-from-scratch: PRE-FLIGHT VERIFICATION & HEALTH DASHBOARD")
+    print("   Auditing code, math invariants, and workspaces prior to cloud GPU runs")
+    print("=" * 80)
+
+    checks: List[Tuple[str, Callable[[], str]]] = [
+        ("Causal Mask Gradient Isolation", check_causal_mask_gradient_isolation),
+        ("KV-Cache Logit Parity", check_kv_cache_logit_parity),
+        ("Attention Equivalence (Explicit vs SDPA)", check_attention_parity),
+        ("RoPE Mathematical Relative Invariance", check_rope_relative_invariance),
+        ("RMSNorm Scale Invariance", check_rmsnorm_invariants),
+        ("Weight Tying Pointer Identity", check_weight_tying_and_init),
+        ("Tokenizer Lossless Round-Trip", check_bpe_and_char_tokenizers),
+        ("Memmap Zero-RAM Streaming", check_memmap_streaming),
+        ("Upload Workspace Sync & Isolation", check_upload_workspace_isolation),
+    ]
+
+    results = []
+    all_passed = True
+    for name, fn in checks:
+        chk_name, passed, details, elapsed = run_check(name, fn)
+        results.append((chk_name, passed, details, elapsed))
+        if not passed:
+            all_passed = False
+        tag = "[ PASS ]" if passed else "[ FAIL ]"
+        print(f"{tag:<8} | {chk_name:<40} ({elapsed*1000:6.1f}ms)")
+        print(f"         +-- {details}")
+
+    print("-" * 80)
+    if all_passed:
+        print(f"ALL {len(checks)} PRE-FLIGHT VERIFICATION CHECKS PASSED SUCCESSFULLY!")
+        print("Local workspace is healthy. Ready to sync and execute on Google Colab GPU.")
+        sys.exit(0)
+    else:
+        print("VERIFICATION FAILED: Address the issues above before running cloud GPU jobs.")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

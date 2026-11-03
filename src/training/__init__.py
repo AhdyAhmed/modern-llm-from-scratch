@@ -14,14 +14,20 @@ Exposes:
 from src.training.checkpoint import CheckpointManager
 from src.training.observer import ExperimentObserver
 from src.training.optimizer import configure_optimizers
+from src.training.optimizer_phase3 import configure_optimizers_phase3, is_fused_adamw_supported
 from src.training.scheduler import CosineWarmupScheduler, get_cosine_lr
 from src.training.train import Trainer, run_phase_experiment
+from src.training.trainer_phase3 import Phase3TrainingConfig, TrainerPhase3
 
 __all__ = [
     "Trainer",
+    "TrainerPhase3",
+    "Phase3TrainingConfig",
     "CheckpointManager",
     "run_phase_experiment",
     "configure_optimizers",
+    "configure_optimizers_phase3",
+    "is_fused_adamw_supported",
     "get_cosine_lr",
     "CosineWarmupScheduler",
     "ExperimentObserver",

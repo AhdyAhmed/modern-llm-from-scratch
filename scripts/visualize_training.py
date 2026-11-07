@@ -33,7 +33,7 @@ class TrainingLogParser:
     """Extracts step metrics, evaluations, and telemetry from notebook outputs or log files."""
 
     STEP_REGEX = re.compile(
-        r"Step\s+([\d,]+)\s+\|\s+Loss:\s+([\d\.]+)\s+\|\s+LR:\s+([\d\.e\+-]+)\s+\|\s+Speed:\s+([\d,]+)\s+tok/s\s+\|\s+VRAM:\s+([\d\.]+)\s+MB\s+\|\s+Elapsed:\s+([\d\.]+)m"
+        r"Step\s+([\d,]+)\s+\|\s+Loss:\s+([\d\.]+)\s+\|\s+LR:\s+([\d\.e\+-]+)\s+\|\s+Speed:\s+([\d,]+)\s+tok/s\s+\|\s+VRAM(?:\s+Alloc)?:\s+([\d\.]+)\s*MB(?:\s*\(Res:\s*[\d\.]+MB\))?\s+\|\s+Elapsed:\s+([\d\.]+)m"
     )
     EVAL_REGEX = re.compile(
         r"-->\s+\[EVAL\s+@\s+step\s+([\d,]+)\]\s+Val\s+Loss:\s+([\d\.]+)\s+\|\s+Val\s+PPL:\s+([\d\.]+)"
@@ -294,17 +294,120 @@ def auto_discover_and_visualize(phase_tag: str, output_dir: Path):
     return True
 
 
+def plot_comparative_showdown(
+    phase_a: str,
+    phase_b: str,
+    output_png: Path,
+):
+    """
+    Renders a 4-panel cross-era comparative showdown between two completed phases.
+    """
+    csv_a = Path(f"logs/observations/{phase_a}_steps.csv")
+    csv_b = Path(f"logs/observations/{phase_b}_steps.csv")
+
+    if not csv_a.exists() or not csv_b.exists():
+        print(f"[WARN] One or both step CSV files missing: {csv_a}, {csv_b}")
+        return
+
+    import csv
+    def read_csv_data(path: Path):
+        steps, train_loss, val_steps, val_loss, val_ppl, speed, vram = [], [], [], [], [], [], []
+        with open(path, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for r in reader:
+                s = int(r["step"])
+                steps.append(s)
+                train_loss.append(float(r["train_loss"]))
+                if r.get("val_loss"):
+                    val_steps.append(s)
+                    val_loss.append(float(r["val_loss"]))
+                    val_ppl.append(float(r["val_ppl"]))
+                speed.append(float(r["speed_tok_s"]))
+                vram.append(float(r["vram_mb"]))
+        return {
+            "steps": steps, "train_loss": train_loss,
+            "val_steps": val_steps, "val_loss": val_loss, "val_ppl": val_ppl,
+            "speed": speed, "vram": vram,
+        }
+
+    da = read_csv_data(csv_a)
+    db = read_csv_data(csv_b)
+
+    plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.available else "default")
+    fig, axs = plt.subplots(2, 2, figsize=(15, 10), dpi=300)
+    fig.suptitle(
+        f"Cross-Era Empirical Showdown: {phase_a.upper()} vs. {phase_b.upper()}\n"
+        f"Comparing Convergence, Perplexity, and Systems Efficiency on TinyStories",
+        fontsize=14, fontweight="bold", y=0.98
+    )
+
+    # Panel 1: Loss
+    ax = axs[0, 0]
+    ax.plot(da["steps"], da["train_loss"], color="#90CAF9", alpha=0.35, label=f"{phase_a} Train (raw)")
+    ax.plot(db["steps"], db["train_loss"], color="#A5D6A7", alpha=0.35, label=f"{phase_b} Train (raw)")
+    if da["val_steps"]:
+        ax.plot(da["val_steps"], da["val_loss"], color="#1565C0", marker="o", linewidth=2.0, label=f"{phase_a} Val Loss")
+    if db["val_steps"]:
+        ax.plot(db["val_steps"], db["val_loss"], color="#2E7D32", marker="s", linewidth=2.0, label=f"{phase_b} Val Loss")
+    ax.set_title("Cross-Entropy Loss Convergence", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Steps", fontsize=10)
+    ax.set_ylabel("Loss", fontsize=10)
+    ax.legend(loc="upper right", frameon=True)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 2: PPL
+    ax = axs[0, 1]
+    if da["val_steps"]:
+        ax.plot(da["val_steps"], da["val_ppl"], color="#1565C0", marker="o", linewidth=2.0, label=f"{phase_a} PPL")
+    if db["val_steps"]:
+        ax.plot(db["val_steps"], db["val_ppl"], color="#2E7D32", marker="s", linewidth=2.0, label=f"{phase_b} PPL")
+    ax.set_title("Validation Perplexity Decay: exp(Val Loss)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Steps", fontsize=10)
+    ax.set_ylabel("Perplexity", fontsize=10)
+    ax.legend(loc="upper right", frameon=True)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 3: Throughput
+    ax = axs[1, 0]
+    ax.plot(da["steps"], da["speed"], color="#1E88E5", linewidth=1.8, label=f"{phase_a} Throughput")
+    ax.plot(db["steps"], db["speed"], color="#43A047", linewidth=1.8, label=f"{phase_b} Throughput")
+    ax.set_title("Training Throughput (tokens/second)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Steps", fontsize=10)
+    ax.set_ylabel("Throughput (tok/s)", fontsize=10)
+    ax.legend(loc="upper right", frameon=True)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 4: Peak VRAM
+    ax = axs[1, 1]
+    ax.plot(da["steps"], da["vram"], color="#0288D1", linewidth=1.8, label=f"{phase_a} VRAM")
+    ax.plot(db["steps"], db["vram"], color="#388E3C", linewidth=1.8, label=f"{phase_b} VRAM")
+    ax.set_title("Peak VRAM Consumption (MB)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Steps", fontsize=10)
+    ax.set_ylabel("VRAM (MB)", fontsize=10)
+    ax.legend(loc="upper right", frameon=True)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    plt.tight_layout(rect=[0, 0.03, 1, 0.95])
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(output_png, bbox_inches="tight")
+    plt.close()
+    print(f"[OK] Saved comparative showdown plot to: {output_png}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Universal GPT Training Visualizer")
     parser.add_argument("--phase", type=str, default="phase2_gpt2_baseline", help="Phase tag to visualize")
     parser.add_argument("--notebook", type=str, default=None, help="Explicit notebook path")
     parser.add_argument("--output-dir", type=str, default="docs/assets", help="Directory to save generated plots")
     parser.add_argument("--all", action="store_true", help="Visualize all available phases")
+    parser.add_argument("--compare", nargs=2, default=None, help="Two phases to compare (e.g. --compare phase2_gpt2_baseline phase3_training_dynamics)")
     args = parser.parse_args()
 
     out_dir = Path(args.output_dir)
 
-    if args.notebook:
+    if args.compare:
+        plot_comparative_showdown(args.compare[0], args.compare[1], out_dir / f"{args.compare[0]}_vs_{args.compare[1]}.png")
+    elif args.notebook:
         nb_path = Path(args.notebook)
         train_steps, eval_steps = TrainingLogParser.parse_notebook(nb_path)
         png_path = out_dir / f"{args.phase}_curves.png"
@@ -317,6 +420,11 @@ def main():
                 auto_discover_and_visualize(phase, out_dir)
             except Exception as e:
                 print(f"[SKIP] Phase {phase}: {e}")
+        # Automatically generate comparative plot if Phase 2 and 3 exist
+        p2_csv = Path("logs/observations/phase2_gpt2_baseline_steps.csv")
+        p3_csv = Path("logs/observations/phase3_training_dynamics_steps.csv")
+        if p2_csv.exists() and p3_csv.exists():
+            plot_comparative_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", out_dir / "phase2_vs_phase3_comparative.png")
     else:
         auto_discover_and_visualize(args.phase, out_dir)
 

@@ -22,11 +22,10 @@ htmlcov/
 Thumbs.db
 
 # Heavy Datasets & Binary Token Shards (Managed by Google Drive cache)
-# Anchored to repo root so source packages like src/data/ are NOT ignored
-/data/
-/data_cache/
-/local_cache/
-/local_data_cache/
+data/
+data_cache/
+local_cache/
+local_data_cache/
 *.bin
 *.npy
 *.parquet
@@ -35,7 +34,7 @@ Thumbs.db
 *.gz
 
 # Heavy Model Checkpoints & Weights (> 100MB, stored in Drive / HuggingFace)
-/checkpoints/
+checkpoints/
 *.pt
 *.pth
 *.ckpt

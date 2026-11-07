@@ -11,7 +11,7 @@ import argparse
 import shutil
 from pathlib import Path
 
-ALLOWED_SUFFIXES = {".py", ".md", ".ipynb", ".yaml", ".yml", ".json", ".txt"}
+ALLOWED_SUFFIXES = {".py", ".md", ".ipynb", ".yaml", ".yml", ".json", ".txt", ".png"}
 TOP_LEVEL_EXCLUDED = {"data", "data_cache", "checkpoints", ".git", ".venv", ".pytest_cache", "wandb"}
 ANY_LEVEL_EXCLUDED = {"__pycache__", ".pytest_cache", ".git"}
 

@@ -1,5 +1,7 @@
 # System Design: Progressive GPT Decoder-Only Transformer in Pure Python & PyTorch (`gpt-from-scratch`)
 
+> **Future-phase design update (2026-10-20):** For Phases 3–7, use the [future design specification](future_phase_design.md), [experiment and acceptance protocol](future_experiments.md), and revised [roadmap](roadmap.md). They supersede the forward-looking feature, performance, dataset-scale, and completion assumptions below. The original design body is retained to preserve the completed Phase 1/2 record; it is not evidence that all planned components exist. See Section 6 for the future design decisions.
+
 ## 1. Project Philosophy & Core Objectives Drive Transparent From-Scratch Engineering
 
 This project implements the complete architectural, training, memory-optimization, inference, and alignment evolution of **GPT decoder-only Transformers** from first principles using **Python and PyTorch only**. Rather than relying on black-box high-level abstractions such as `transformers.Trainer`, every core mechanism—from Byte-Pair Encoding (BPE) tokenization and memory-mapped data streaming to causal self-attention, Rotary Position Embeddings ([RoPE](https://arxiv.org/abs/2104.09864)), Grouped-Query Attention ([GQA](https://arxiv.org/abs/2305.13245)), Multi-Head Latent Attention ([MLA](https://arxiv.org/abs/2405.04434)), Sparse Mixture-of-Experts ([DeepSeekMoE](https://arxiv.org/abs/2405.04434)), KV-caching, quantization, and reinforcement learning post-training ([DPO](https://arxiv.org/abs/2305.18290) and [GRPO](https://arxiv.org/abs/2402.03300))—is built transparently in modular PyTorch.
@@ -225,3 +227,22 @@ Because documenting empirical progress across phases is a primary deliverable of
 | **Memory Profile** | Peak Allocated VRAM (`MB`), Peak Reserved VRAM (`MB`), Activation Memory Delta (`MB`) | `torch.cuda.reset_peak_memory_stats()` & `torch.cuda.max_memory_allocated()` |
 | **Convergence** | Train Loss, Validation Loss, Validation Perplexity ($\exp(\mathcal{L}_{\text{val}})$), Global Gradient Norm | Periodic evaluation loop over fixed validation shards with `torch.no_grad()` |
 | **Inference Efficiency** | Time-to-First-Token (`TTFT ms`), Decoding Speed (`tokens/sec` @ context 128, 512, 1024, 2048), KV-Cache Size (`MB`) | Isolated generation benchmark comparing naive vs. KV-cached vs. GQA/MLA/Quantized |
+
+## 6. Governing Design Decisions for Future Phases 3–7
+
+These decisions apply to future work only. This revision changes documentation; no implementation, completed-phase notebook, checkpoint, cache, observation, or historical result is modified.
+
+| Decision | Future design | Reason |
+| :--- | :--- | :--- |
+| Preserve completed work | Treat Phase 1/2 records and artifacts as immutable inputs. Use new run identities and opt-in adapters. | Future experiments must not overwrite the completed baseline or silently change its meaning. |
+| Separate plan from evidence | Track source-present, integration-pending, experimentally validated and deferred work separately. | SDPA, AMP, dense components and a MoE prototype already exist; notebook names alone do not establish functionality. |
+| Make training reproducible | Persist complete run plans, RNG/data state, fixed evaluation windows, schedule horizons and exact checkpoint selection metrics. | Current resume behavior and random evaluation do not establish faithful continuation or fair comparisons. |
+| Measure efficiency | Record actual backend/precision, warmed timing distributions, end-to-end cost and peak allocated/reserved memory. | Hardware-specific speedups, exact memory savings and quality gains cannot be promised in advance. |
+| Qualify dense variants independently | Compare RMSNorm, RoPE, SwiGLU, GQA and QK normalization before combining accepted changes. | Attribution requires controlled experiments; actual parameter counts and budget differences must be visible. |
+| Define cache correctness first | Track capacity, absolute positions and request ownership; test multi-token cached causality and overflow before advanced decoding. | Single-token parity does not establish safe chunked verification, long-context behavior or serving isolation. |
+| Distinguish reference code from kernels | Label packed/dequantized weights, paged allocation simulations and optimized runtime backends precisely. | A transparent Python demonstration can teach the algorithm without providing the kernel's speed. |
+| Isolate sparse-model effects | Update routing state once per successful optimizer step and compare matched data/compute assumptions. | Forward mutations conflict with recomputation; the existing MoE preset is not compute-matched to the dense model. |
+| Gate data scale and research tracks | Start with bounded pilots; keep FineWeb-Edu scale-up, MLA, MTP, context extension and speculative decoding as independent extensions. | Single-GPU time and memory need measurement before committing to larger experiments. |
+| Use task-appropriate post-training | Establish correct assistant labels, LoRA and DPO references; gate GRPO on validated rollouts, a verifier and usable reward variation. | The current small-model demonstrations do not establish instruction-following or reasoning capability. |
+
+The [future design specification](future_phase_design.md) defines module responsibilities, tensor/state contracts, notebook gaps, algorithm references and handoff requirements. The [experiment protocol](future_experiments.md) defines data identity, numerical tolerances, compute caps, artifact schemas and completion evidence. The [roadmap](roadmap.md) assigns those requirements to Days 11–36 and preserves the completed phases.

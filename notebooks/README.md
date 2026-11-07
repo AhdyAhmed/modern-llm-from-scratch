@@ -52,7 +52,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **[`phase1_foundation/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase1_foundation)** | Infrastructure, Tokenizer & Cache Verification | `01_verify_pipeline_and_cache.ipynb` | None |
 | **[`phase2_gpt2_baseline/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase2_gpt2_baseline)** | **Era 1 GPT-2 Baseline** (Pre-LN, Learned Pos, GELU MLP, Tied Weights) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Phase 1 data pipeline |
-| **[`phase3_training_dynamics/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase3_training_dynamics)** | **Era 2 Efficiency Upgrades** (FlashAttention SDPA, AMP, Fused AdamW) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb` | Phase 2 for throughput comparison |
+| **[`phase3_training_dynamics/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase3_training_dynamics)** | **Era 2 Efficiency Upgrades** (FlashAttention SDPA, AMP, Fused AdamW) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Phase 2 for throughput comparison |
 | **[`phase4_modern_dense/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase4_modern_dense)** | **Era 3 Modern Dense LLM** (RMSNorm, RoPE, SwiGLU FFN, GQA, QK-Norm) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Standalone pre-training; produces foundational weights for Phases 5 & 7 |
 | **[`phase5_inference_engine/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase5_inference_engine)** | High-Speed Inference, KV-Cache Profiling & Weight Quantization | `01_kv_cache_and_quantization.ipynb` | **Strict Dependency**: Requires `checkpoints/phase4_modern_dense/best/best_model.pt` (or Phase 2) |
 | **[`phase6_sparse_moe/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase6_sparse_moe)** | **Era 4 DeepSeek-Style MoE** (Shared + Routed SwiGLU Experts, Dynamic Router Bias) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb` | Compares against Phase 4 at iso-FLOPs |
@@ -69,8 +69,13 @@ flowchart TD
   - **Best Checkpoint Metrics**: Validation Loss: **1.3903** | Perplexity (PPL): **4.02** (saved at step 13,000).
   - **Evaluation Suite**: Evaluated via `notebooks/phase2_gpt2_baseline/03_evaluate_best_model.ipynb` (mean val loss 1.3920 over 20 batches of size 64; fluent multi-prompt storytelling; greedy, balanced, and creative nucleus sampling; 4.77 ms/tok latency).
   - **Telemetry Dashboard**: Visualized at `docs/assets/phase2_gpt2_baseline_curves.png`.
-- **Current Position**: **End of Day 10 (Phase 2 Complete) $\longrightarrow$ Entering Phase 3, Day 11 (Modern Training Dynamics & FlashAttention)**!
-  - **Next Milestone (Day 11)**: Upgrade to Phase 3 (`phase3_training_dynamics`): Fused AdamW parameter decoupling, FlashAttention / Fused SDPA, and Mixed Precision (`bf16`/`fp16`) to benchmark speedups against Phase 2!
+- **Phase 3 (Days 11–15: Era 2 Training Dynamics & FlashAttention)**: **COMPLETED & EMPIRICALLY VALIDATED**
+  - **Empirical Milestone**: 30M parameter model pre-trained on TinyStories across **212,992,000 tokens** (13,000 steps, 366.7 min) with FlashAttention SDPA, BF16 AMP, and Fused AdamW.
+  - **Best Checkpoint Metrics**: Validation Loss: **1.4218** | Perplexity (PPL): **4.14** (saved at step 13,000). 20-batch post-training eval loss: **1.4183** (PPL: **4.13**).
+  - **Inference Efficiency**: Profiled at **267.7 tokens/sec** (+28.1% speedup over Phase 2's 209.0 tok/s) with decode latency of **3.74 ms/token** (vs 4.77 ms/tok).
+  - **Evaluation Suite**: Completed via `notebooks/phase3_training_dynamics/03_evaluate_best_model.ipynb` with greedy, balanced, and creative nucleus sampling.
+  - **Telemetry Dashboard & Showdown**: Visualized at `docs/assets/phase3_training_dynamics_curves.png` and `docs/assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png`.
+- **Current Position**: **End of Day 15 (Phase 3 Complete) $\longrightarrow$ Advancing to Phase 4, Day 16 (Modern Frontier Dense LLM: RMSNorm, RoPE, SwiGLU, GQA)**!
 
 ---
 

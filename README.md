@@ -7,7 +7,7 @@ This repository contains the complete dual-folder workspace for implementing, tr
 ## 🗺️ Project Roadmap & Current Progress Status
 
 > [!IMPORTANT]
-> **CURRENT STATUS: Phase 2 Completed $\longrightarrow$ Starting Day 11 (Phase 3: Modern Training Dynamics)**
+> **CURRENT STATUS: Phase 3 Completed & Verified $\longrightarrow$ Ready for Phase 4 (Modern Dense LLM Backbone)**
 > - **Phase 1 (Days 1–5: Infrastructure & Data)**: **100% COMPLETE** (Dual-folder sync, Char/BPE tokenizers, Google Drive caching, `np.memmap` streaming, 39 tests passed).
 > - **Phase 2 (Days 6–10: Era 1 GPT-2 Baseline)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: 30.0M Parameter GPT-2 Baseline (Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -15,23 +15,38 @@ This repository contains the complete dual-folder workspace for implementing, tr
 >   - **Metrics Achieved**: Best Validation Loss: **1.3903** | Validation Perplexity: **4.02** (checkpoint saved at step 13,000).
 >   - **Evaluation**: Completed via `notebooks/phase2_gpt2_baseline/03_evaluate_best_model.ipynb` (mean val loss 1.3920 over 20 batches of size 64; fluent multi-prompt storytelling; greedy, balanced, and creative nucleus sampling; 4.77 ms/tok latency).
 >   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase2_gpt2_baseline/best/best_model.pt`.
-> - **Current Next Step**: **Phase 3, Day 11**: Upgrade training dynamics with **FlashAttention / Fused SDPA**, **Mixed Precision (`bf16`/`fp16`)**, and **Fused AdamW Parameter Groups** to benchmark tokens/sec speedup against Phase 2!
+> - **Phase 3 (Days 11–15: Era 2 Training Dynamics & FlashAttention)**: **100% COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+>   - **Trained Model**: 30.0M Parameter Model with FlashAttention SDPA, Mixed Precision (`bf16` AMP), and Fused AdamW.
+>   - **Empirical Milestone**: Pre-trained on [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) on GPU across **212,992,000 tokens** (13,000 steps, 366.7 min).
+>   - **Metrics Achieved**: Best Validation Loss: **1.4218** | Validation Perplexity: **4.14** (checkpoint saved at step 13,000).
+>   - **Evaluation**: Completed via `notebooks/phase3_training_dynamics/03_evaluate_best_model.ipynb` (mean val loss **1.4183**, PPL **4.13** over 20 batches).
+>   - **Inference Efficiency**: Achieved **267.7 tokens/sec** (+28.1% speedup over Phase 2 baseline) with per-token decode latency of **3.74 ms/token** (vs 4.77 ms/tok).
+>   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase3_training_dynamics/best/best_model.pt`.
+>   - **Preservation Contract**: Phase 2 baseline code, models, and checkpoints remain 100% intact, immutable, and testable side-by-side.
+> - **Current Next Step**: **Phase 4, Day 16**: Modern Dense LLM Architecture (**RMSNorm**, **RoPE**, **SwiGLU FFN**, **Grouped-Query Attention GQA/MQA**, **QK-Norm**)!
 
 | Phase | Days | Theme | Status | Key Milestone |
 | :--- | :--- | :--- | :--- | :--- |
 | **Phase 1** | Days 1–5 | Foundation, Dual-Folder Sync & Drive Caching | **COMPLETED** | Zero-copy `np.memmap`, BPE tokenizers, Drive cache hits |
 | **Phase 2** | Days 6–10 | Era 1: GPT-2 Baseline Architecture | **COMPLETED** | Pre-trained 30M model to **1.3903 Val Loss (4.02 PPL)** & evaluated |
-| **Phase 3** | Days 11–15 | Era 2: Training Dynamics & FlashAttention | **CURRENT (Day 11)** | FlashAttention SDPA, BF16/FP16 AMP, Fused AdamW speedups |
-
----
-
-### 📊 Phase 2 Training Curves & Performance Dashboard
-
-![Phase 2 Training Dashboard](docs/assets/phase2_gpt2_baseline_curves.png)
-| **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | Planned | RMSNorm, RoPE, SwiGLU FFN, GQA, QK-Norm |
+| **Phase 3** | Days 11–15 | Era 2: Training Dynamics & FlashAttention | **COMPLETED** | Pre-trained to **1.4218 Val Loss (4.14 PPL)**; +28.1% inference speedup (267.7 tok/s) |
+| **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | **CURRENT (Day 16)** | RMSNorm, RoPE, SwiGLU FFN, GQA, QK-Norm |
 | **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | Planned | KV-Cache profiling, Paged KV, INT8/INT4 weight quantization |
 | **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | Planned | 1 Shared + 8 Routed Experts, Dynamic Router Bias, MLA |
 | **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | Planned | Prompt-masked SFT, from-scratch LoRA, DPO & GRPO reasoning |
+
+---
+
+### 📊 Training Visualizations & Empirical Telemetry Dashboards
+
+#### 1. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
+![Phase 2 vs Phase 3 Showdown](docs/assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png)
+
+#### 2. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
+![Phase 3 Training Dashboard](docs/assets/phase3_training_dynamics_curves.png)
+
+#### 3. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
+![Phase 2 Training Dashboard](docs/assets/phase2_gpt2_baseline_curves.png)
 
 ---
 
@@ -48,9 +63,10 @@ notebooks/
 │   ├── 01_fresh_training.ipynb                # Trains 30M GPT-2 baseline from scratch
 │   ├── 02_resume_training.ipynb               # Resumes training from best checkpoint
 │   └── 03_evaluate_best_model.ipynb           # Evaluates best checkpoint (Val Loss 1.3903, stories, speed)
-├── phase3_training_dynamics/                  # [CURRENT STARTING POINT]
+├── phase3_training_dynamics/                  # [COMPLETED]
 │   ├── 01_fresh_training.ipynb                # FlashAttention SDPA + Mixed Precision BF16/FP16
-│   └── 02_resume_training.ipynb               # Resumes Phase 3 training
+│   ├── 02_resume_training.ipynb               # Resumes Phase 3 training
+│   └── 03_evaluate_best_model.ipynb           # Evaluates Phase 3 best model & benchmarks speedup vs Phase 2
 ├── phase4_modern_dense/
 │   ├── 01_fresh_training.ipynb                # Pre-trains Modern Dense LLM (RMSNorm, RoPE, SwiGLU, GQA)
 │   ├── 02_resume_training.ipynb               # Resumes Phase 4 pre-training

@@ -11,3 +11,9 @@
 | Total Steps | `14269` |
 | Tokens Processed | `233,783,296` |
 | Elapsed Time | `369.8 min` |
+
+---
+
+## 📈 Visual Telemetry Dashboard
+
+![Phase 2 Training Dashboard](../../docs/assets/phase2_gpt2_baseline_curves.png)

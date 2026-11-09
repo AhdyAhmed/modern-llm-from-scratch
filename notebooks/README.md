@@ -75,7 +75,16 @@ flowchart TD
   - **Inference Efficiency**: Profiled at **267.7 tokens/sec** (+28.1% speedup over Phase 2's 209.0 tok/s) with decode latency of **3.74 ms/token** (vs 4.77 ms/tok).
   - **Evaluation Suite**: Completed via `notebooks/phase3_training_dynamics/03_evaluate_best_model.ipynb` with greedy, balanced, and creative nucleus sampling.
   - **Telemetry Dashboard & Showdown**: Visualized at `docs/assets/phase3_training_dynamics_curves.png` and `docs/assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png`.
-- **Current Position**: **End of Day 15 (Phase 3 Complete) $\longrightarrow$ Advancing to Phase 4, Day 16 (Modern Frontier Dense LLM: RMSNorm, RoPE, SwiGLU, GQA)**!
+- **Phase 4 (Days 16–21: Era 3 Modern Dense LLM Backbone)**: **COMPLETED & EMPIRICALLY VALIDATED ON GPU**
+  - **Trained Model**: 28.7M Parameter Modern Dense LLM (RMSNorm + RoPE + Gated SwiGLU FFN + GQA $H_{KV}=2$ + QK-Norm + FlashAttention SDPA).
+  - **Empirical Milestone**: Pre-trained on [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) on GPU across **212,975,616 tokens** (8,666 steps, 61.4 min) with Adaptive VRAM Auto-Tuning (Batch 96, 24,576 tok/step).
+  - **Record Metrics**: Best Validation Loss: **`1.3308`** | Perplexity (PPL): **`3.78`** (checkpoint saved at step 8,666). Post-training 20-batch val loss: **1.3307** (PPL: **3.78**).
+  - **Training Throughput**: **`57,750 tokens/sec`** (+496% vs Phase 3's 9,681 tok/s, $6.0\times$ faster time-to-solution in 61.4 min vs 366.7 min).
+  - **Evaluation Suite**: Completed via `notebooks/phase4_modern_dense/03_evaluate_best_model.ipynb` with 3-era comparative showdown table, multi-prompt generations, and greedy/balanced/creative sampling.
+  - **Microbenchmarks**: Confirmed $3.0\times$ KV-cache memory bandwidth savings under GQA ($768\text{ KB}$ vs $2,304\text{ KB}$).
+  - **Telemetry Dashboard & 3-Era Showdown**: Visualized at `docs/assets/phase4_modern_dense_curves.png`, `docs/assets/three_era_comparative_curves.png`, and `docs/assets/phase3_training_dynamics_vs_phase4_modern_dense.png`.
+  - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase4_modern_dense/best/best_model.pt` (345 MB).
+- **Current Position**: **End of Day 21 (Phase 4 Complete) $\longrightarrow$ Advancing to Phase 5, Day 22 (High-Speed Inference Engine, Preallocated KV-Cache & Post-Training INT8 Quantization)**!
 
 ---
 
@@ -90,3 +99,37 @@ All training phases enforce a streamlined **single-best checkpoint rule**:
   └── best_meta.json         # Best step count, val loss, val perplexity, tokens seen
   ```
 - **Seamless Resuming**: All `02_resume_training.ipynb` notebooks load directly from `best_model.pt`. When resumed, training advances from the best recorded step and only saves when validation loss drops even further!
+
+---
+
+## ⚡ Unified Hardware-Adaptive VRAM Auto-Tuning Engine (`src/training/adaptive_vram.py`)
+
+All previous (Phases 2, 3, 4) and upcoming (Phases 5, 6, 7) notebooks are fully integrated with our centralized hardware-adaptive VRAM auto-tuner:
+
+```python
+from src.training.adaptive_vram import get_adaptive_vram_config, format_vram_banner
+
+vram_cfg = get_adaptive_vram_config(
+    device=device,
+    total_token_budget=TOTAL_TOKEN_BUDGET,
+    block_size=256,
+    model_family="dense",  # "dense", "dense_fp32", "moe", "sft", "dpo", "grpo"
+    precision="bf16",
+)
+print(format_vram_banner(vram_cfg))
+```
+
+### Hardware Capability Tiers & Multi-Workload Saturation
+
+| GPU Hardware Tier | Detected VRAM | Dense AMP (Phases 3, 4) | Dense FP32 (Phase 2) | Sparse MoE (Phase 6) | SFT (Phase 7) | DPO (Phase 7) | GRPO (Phase 7) | Inference Streams (Phase 5) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Tier 1 (H100 / A100-80G)** | $\ge 70\text{ GB}$ | $B=256, GA=1$ | $B=128, GA=1$ | $B=192, GA=1$ | $B=128, GA=1$ | $B=64, GA=2$ | $P=16, GA=2$ | 128 streams |
+| **Tier 2 (A100-40GB)** | $\ge 35\text{ GB}$ | $B=128, GA=1$ | $B=96, GA=1$ | $B=96, GA=1$ | $B=64, GA=2$ | $B=32, GA=2$ | $P=8, GA=2$ | 64 streams |
+| **Tier 3 (L4 24G / RTX 4090)** | $\ge 20\text{ GB}$ | $B=96, GA=1$ | $B=64, GA=1$ | $B=64, GA=1$ | $B=48, GA=2$ | $B=24, GA=2$ | $P=6, GA=2$ | 32 streams |
+| **Tier 4 (T4 16GB / V100)** | $\ge 14\text{ GB}$ | $B=64, GA=1$ | $B=32, GA=2$ | $B=32, GA=2$ | $B=32, GA=2$ | $B=16, GA=4$ | $P=4, GA=4$ | 16 streams |
+| **Tier 5 (8GB–12GB GPUs)** | $< 14\text{ GB}$ | $B=32, GA=2$ | $B=16, GA=4$ | $B=16, GA=4$ | $B=16, GA=4$ | $B=8, GA=4$ | $P=2, GA=4$ | 8 streams |
+| **Tier 0 (CPU / Simulation)** | $0\text{ GB}$ | $B=16, GA=1$ | $B=16, GA=1$ | $B=16, GA=1$ | $B=8, GA=1$ | $B=4, GA=1$ | $P=2, GA=1$ | 4 streams |
+
+- **Zero OOM Guarantee**: Automatically prevents CUDA out-of-memory crashes by scaling batch sizes and accumulation steps to fit available device memory.
+- **Strict Iso-Token Parity**: Computes `target_steps = total_token_budget // tokens_per_step`, guaranteeing all phases compare against the exact same compute budget.
+- **Manual Overrides**: Passing `user_batch_size` or `user_grad_accum` allows developers to set custom hyperparameters when desired.

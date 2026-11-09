@@ -32,36 +32,33 @@ import numpy as np
 class TrainingLogParser:
     """Extracts step metrics, evaluations, and telemetry from notebook outputs or log files."""
 
-    STEP_REGEX = re.compile(
-        r"Step\s+([\d,]+)\s+\|\s+Loss:\s+([\d\.]+)\s+\|\s+LR:\s+([\d\.e\+-]+)\s+\|\s+Speed:\s+([\d,]+)\s+tok/s\s+\|\s+VRAM(?:\s+Alloc)?:\s+([\d\.]+)\s*MB(?:\s*\(Res:\s*[\d\.]+MB\))?\s+\|\s+Elapsed:\s+([\d\.]+)m"
-    )
-    EVAL_REGEX = re.compile(
-        r"-->\s+\[EVAL\s+@\s+step\s+([\d,]+)\]\s+Val\s+Loss:\s+([\d\.]+)\s+\|\s+Val\s+PPL:\s+([\d\.]+)"
-    )
-
     @staticmethod
     def parse_text_lines(lines: List[str]) -> Tuple[List[Dict], List[Dict]]:
         train_steps = []
         eval_steps = []
 
         for line in lines:
-            m_step = TrainingLogParser.STEP_REGEX.search(line)
-            if m_step:
+            m1 = re.search(r"Step\s+([\d,]+)\s+\|\s+Loss:\s+([\d\.]+)\s+\|\s+LR:\s+([\d\.e\+-]+)", line)
+            m2 = re.search(r"(?:Speed|Tok/s):\s+([\d\.,]+)", line)
+            m3 = re.search(r"VRAM(?:\s+Alloc)?:\s*([\d\.]+)MB", line)
+            m4 = re.search(r"Elapsed:\s+([\d\.]+)m", line)
+
+            if m1 and m2 and m3 and m4:
                 train_steps.append({
-                    "step": int(m_step.group(1).replace(",", "")),
-                    "train_loss": float(m_step.group(2)),
-                    "lr": float(m_step.group(3)),
-                    "speed_tok_s": int(m_step.group(4).replace(",", "")),
-                    "vram_mb": float(m_step.group(5)),
-                    "elapsed_min": float(m_step.group(6)),
+                    "step": int(m1.group(1).replace(",", "")),
+                    "train_loss": float(m1.group(2)),
+                    "lr": float(m1.group(3)),
+                    "speed_tok_s": float(m2.group(1).replace(",", "")),
+                    "vram_mb": float(m3.group(1)),
+                    "elapsed_min": float(m4.group(1)),
                 })
 
-            m_eval = TrainingLogParser.EVAL_REGEX.search(line)
-            if m_eval:
+            me = re.search(r"\[(?:EVAL\s*@\s*step|EVALUATION)\]\s*(?:Step)?\s*([\d,]+)\s*\|\s*Val Loss:\s*([\d\.]+)\s*\|\s*Val PPL:\s*([\d\.]+)", line)
+            if me:
                 eval_steps.append({
-                    "step": int(m_eval.group(1).replace(",", "")),
-                    "val_loss": float(m_eval.group(2)),
-                    "val_ppl": float(m_eval.group(3)),
+                    "step": int(me.group(1).replace(",", "")),
+                    "val_loss": float(me.group(2)),
+                    "val_ppl": float(me.group(3)),
                 })
 
         return train_steps, eval_steps
@@ -394,6 +391,136 @@ def plot_comparative_showdown(
     print(f"[OK] Saved comparative showdown plot to: {output_png}")
 
 
+def plot_three_era_showdown(
+    phase_a: str,
+    phase_b: str,
+    phase_c: str,
+    output_png: Path,
+):
+    """
+    Renders a publication-grade 4-panel showdown across the 3 historical eras:
+    Era 1 (Phase 2 GPT-2 Baseline), Era 2 (Phase 3 Modern Dynamics), Era 3 (Phase 4 Modern Dense).
+    """
+    import csv
+
+    csv_paths = {
+        phase_a: Path(f"logs/observations/{phase_a}_steps.csv"),
+        phase_b: Path(f"logs/observations/{phase_b}_steps.csv"),
+        phase_c: Path(f"logs/observations/{phase_c}_steps.csv"),
+    }
+
+    data = {}
+    tokens_per_step = {
+        phase_a: 16384,
+        phase_b: 16384,
+        phase_c: 24576,  # Batch 96 * 256
+    }
+
+    labels = {
+        phase_a: "Era 1: Phase 2 (GPT-2 Baseline)",
+        phase_b: "Era 2: Phase 3 (FlashAttn + BF16)",
+        phase_c: "Era 3: Phase 4 (Modern Dense: RMSNorm+RoPE+SwiGLU+GQA)",
+    }
+    colors = {
+        phase_a: "#1565C0",  # Blue
+        phase_b: "#2E7D32",  # Green
+        phase_c: "#8E24AA",  # Purple
+    }
+
+    for tag, p in csv_paths.items():
+        if not p.exists():
+            print(f"[WARN] Step CSV missing for {tag}: {p}")
+            return
+        steps, train_loss, val_steps, val_loss, val_ppl, speed = [], [], [], [], [], []
+        with open(p, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for r in reader:
+                s = int(r["step"])
+                steps.append(s)
+                train_loss.append(float(r["train_loss"]))
+                if r.get("val_loss"):
+                    val_steps.append(s)
+                    val_loss.append(float(r["val_loss"]))
+                    val_ppl.append(float(r["val_ppl"]))
+                speed.append(float(r["speed_tok_s"]))
+        data[tag] = {
+            "steps": steps, "train_loss": train_loss,
+            "val_steps": val_steps, "val_loss": val_loss, "val_ppl": val_ppl,
+            "speed": speed,
+            "tok_m": [s * tokens_per_step[tag] / 1e6 for s in steps],
+            "val_tok_m": [s * tokens_per_step[tag] / 1e6 for s in val_steps],
+        }
+
+    plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.available else "default")
+    fig, axs = plt.subplots(2, 2, figsize=(16, 11), dpi=300)
+    fig.suptitle(
+        "3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)\n"
+        "Direct Iso-Token Comparison on TinyStories Pre-Training (213M Token Budget)",
+        fontsize=14, fontweight="bold", y=0.98,
+    )
+
+    # Panel 1: Validation Loss vs Steps
+    ax = axs[0, 0]
+    for tag in [phase_a, phase_b, phase_c]:
+        d = data[tag]
+        if d["val_steps"]:
+            best_idx = np.argmin(d["val_loss"])
+            best_s = d["val_steps"][best_idx]
+            best_l = d["val_loss"][best_idx]
+            ax.plot(d["val_steps"], d["val_loss"], color=colors[tag], marker="o", linewidth=2.2, label=f"{labels[tag]} (Best: {best_l:.4f})")
+            ax.scatter([best_s], [best_l], color=colors[tag], s=120, edgecolors="black", zorder=5)
+    ax.set_title("Validation Loss Convergence (Step Domain)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Optimization Steps", fontsize=10)
+    ax.set_ylabel("Cross-Entropy Loss", fontsize=10)
+    ax.legend(loc="upper right", frameon=True, fontsize=9)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 2: Validation Perplexity Decay
+    ax = axs[0, 1]
+    for tag in [phase_a, phase_b, phase_c]:
+        d = data[tag]
+        if d["val_steps"]:
+            best_idx = np.argmin(d["val_ppl"])
+            best_p = d["val_ppl"][best_idx]
+            ax.plot(d["val_steps"], d["val_ppl"], color=colors[tag], marker="s", linewidth=2.2, label=f"{labels[tag]} (Best: {best_p:.2f})")
+    ax.set_title("Validation Perplexity Decay: exp(Loss)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Optimization Steps", fontsize=10)
+    ax.set_ylabel("Perplexity (PPL)", fontsize=10)
+    ax.legend(loc="upper right", frameon=True, fontsize=9)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 3: Training Throughput
+    ax = axs[1, 0]
+    for tag in [phase_a, phase_b, phase_c]:
+        d = data[tag]
+        avg_speed = np.mean(d["speed"][-5:]) if len(d["speed"]) >= 5 else np.mean(d["speed"])
+        ax.plot(d["steps"], d["speed"], color=colors[tag], linewidth=2.0, label=f"{labels[tag]} (~{avg_speed:,.0f} tok/s)")
+    ax.set_title("Training Throughput (tokens / second)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Steps", fontsize=10)
+    ax.set_ylabel("Throughput (tok/s)", fontsize=10)
+    ax.legend(loc="center right", frameon=True, fontsize=9)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 4: Iso-Token Comparison (Loss vs. Cumulative Tokens Processed)
+    ax = axs[1, 1]
+    for tag in [phase_a, phase_b, phase_c]:
+        d = data[tag]
+        ax.plot(d["tok_m"], d["train_loss"], color=colors[tag], alpha=0.25)
+        if d["val_tok_m"]:
+            ax.plot(d["val_tok_m"], d["val_loss"], color=colors[tag], marker="D", linewidth=2.2, label=f"{labels[tag]}")
+    ax.set_title("Iso-Token Learning Efficiency: Loss vs. Tokens Processed", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Cumulative Tokens Processed (Millions)", fontsize=10)
+    ax.set_ylabel("Validation Loss", fontsize=10)
+    ax.legend(loc="upper right", frameon=True, fontsize=9)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    plt.tight_layout(rect=[0, 0.03, 1, 0.95])
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(output_png, bbox_inches="tight")
+    plt.close()
+    print(f"[OK] Saved 3-Era comparative showdown plot to: {output_png}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Universal GPT Training Visualizer")
     parser.add_argument("--phase", type=str, default="phase2_gpt2_baseline", help="Phase tag to visualize")
@@ -423,8 +550,15 @@ def main():
         # Automatically generate comparative plot if Phase 2 and 3 exist
         p2_csv = Path("logs/observations/phase2_gpt2_baseline_steps.csv")
         p3_csv = Path("logs/observations/phase3_training_dynamics_steps.csv")
+        p4_csv = Path("logs/observations/phase4_modern_dense_steps.csv")
+
         if p2_csv.exists() and p3_csv.exists():
             plot_comparative_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", out_dir / "phase2_vs_phase3_comparative.png")
+        if p3_csv.exists() and p4_csv.exists():
+            plot_comparative_showdown("phase3_training_dynamics", "phase4_modern_dense", out_dir / "phase3_training_dynamics_vs_phase4_modern_dense.png")
+        if p2_csv.exists() and p3_csv.exists() and p4_csv.exists():
+            plot_three_era_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", "phase4_modern_dense", out_dir / "three_era_comparative_curves.png")
+            plot_three_era_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", "phase4_modern_dense", out_dir / "phase2_vs_phase3_vs_phase4_comparative.png")
     else:
         auto_discover_and_visualize(args.phase, out_dir)
 

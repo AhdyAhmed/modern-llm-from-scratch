@@ -7,7 +7,7 @@ This repository contains the complete dual-folder workspace for implementing, tr
 ## 🗺️ Project Roadmap & Current Progress Status
 
 > [!IMPORTANT]
-> **CURRENT STATUS: Phase 3 Completed & Verified $\longrightarrow$ Ready for Phase 4 (Modern Dense LLM Backbone)**
+> **CURRENT STATUS: Phase 4 Completed & Empirically Validated on GPU $\longrightarrow$ Ready for Phase 5 (High-Speed Inference Engine & INT8 Quantization)**
 > - **Phase 1 (Days 1–5: Infrastructure & Data)**: **100% COMPLETE** (Dual-folder sync, Char/BPE tokenizers, Google Drive caching, `np.memmap` streaming, 39 tests passed).
 > - **Phase 2 (Days 6–10: Era 1 GPT-2 Baseline)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: 30.0M Parameter GPT-2 Baseline (Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -22,16 +22,23 @@ This repository contains the complete dual-folder workspace for implementing, tr
 >   - **Evaluation**: Completed via `notebooks/phase3_training_dynamics/03_evaluate_best_model.ipynb` (mean val loss **1.4183**, PPL **4.13** over 20 batches).
 >   - **Inference Efficiency**: Achieved **267.7 tokens/sec** (+28.1% speedup over Phase 2 baseline) with per-token decode latency of **3.74 ms/token** (vs 4.77 ms/tok).
 >   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase3_training_dynamics/best/best_model.pt`.
->   - **Preservation Contract**: Phase 2 baseline code, models, and checkpoints remain 100% intact, immutable, and testable side-by-side.
-> - **Current Next Step**: **Phase 4, Day 16**: Modern Dense LLM Architecture (**RMSNorm**, **RoPE**, **SwiGLU FFN**, **Grouped-Query Attention GQA/MQA**, **QK-Norm**)!
+> - **Phase 4 (Days 16–21: Era 3 Modern Frontier Dense LLM)**: **100% COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+>   - **Trained Model**: 28.7M Parameter Modern Dense LLM (RMSNorm + RoPE + Gated SwiGLU FFN + GQA $H_{KV}=2$ + QK-Norm + FlashAttention SDPA).
+>   - **Empirical Milestone**: Pre-trained on [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) on GPU across **212,975,616 tokens** (8,666 steps, 61.4 min) with Adaptive VRAM Auto-Tuning (Batch 96, 24,576 tok/step).
+>   - **Record Metrics**: Best Validation Loss: **`1.3308`** | Validation Perplexity: **`3.78`** (checkpoint saved at step 8,666).
+>   - **Training Throughput**: **`57,750 tokens/sec`** (+496% vs Phase 3's 9,681 tok/s, $6.0\times$ faster time-to-solution in 61.4 min vs 366.7 min).
+>   - **Evaluation**: Completed via `notebooks/phase4_modern_dense/03_evaluate_best_model.ipynb` (Post-training 20-batch val loss **1.3307**, PPL **3.78**, 3-era showdown table, fluent multi-prompt generations).
+>   - **Microbenchmarks**: Confirmed $3.0\times$ KV-cache memory bandwidth savings under GQA ($768\text{ KB}$ vs $2,304\text{ KB}$).
+>   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase4_modern_dense/best/best_model.pt` (345 MB).
+> - **Current Next Step**: **Phase 5 (Days 22–26)**: High-Speed Inference Engine, Preallocated KV-Cache & Post-Training INT8 Quantization!
 
 | Phase | Days | Theme | Status | Key Milestone |
 | :--- | :--- | :--- | :--- | :--- |
 | **Phase 1** | Days 1–5 | Foundation, Dual-Folder Sync & Drive Caching | **COMPLETED** | Zero-copy `np.memmap`, BPE tokenizers, Drive cache hits |
 | **Phase 2** | Days 6–10 | Era 1: GPT-2 Baseline Architecture | **COMPLETED** | Pre-trained 30M model to **1.3903 Val Loss (4.02 PPL)** & evaluated |
 | **Phase 3** | Days 11–15 | Era 2: Training Dynamics & FlashAttention | **COMPLETED** | Pre-trained to **1.4218 Val Loss (4.14 PPL)**; +28.1% inference speedup (267.7 tok/s) |
-| **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | **CURRENT (Day 16)** | RMSNorm, RoPE, SwiGLU FFN, GQA, QK-Norm |
-| **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | Planned | KV-Cache profiling, Paged KV, INT8/INT4 weight quantization |
+| **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | **COMPLETED** | Record **1.3308 Val Loss (3.78 PPL)**; 57,750 tok/s; 3.0x GQA cache savings |
+| **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | **CURRENT (Day 22)** | KV-Cache profiling, Paged KV, INT8/INT4 weight quantization |
 | **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | Planned | 1 Shared + 8 Routed Experts, Dynamic Router Bias, MLA |
 | **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | Planned | Prompt-masked SFT, from-scratch LoRA, DPO & GRPO reasoning |
 
@@ -39,13 +46,22 @@ This repository contains the complete dual-folder workspace for implementing, tr
 
 ### 📊 Training Visualizations & Empirical Telemetry Dashboards
 
-#### 1. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
+#### 1. 3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)
+![3-Era Comparative Showdown](docs/assets/three_era_comparative_curves.png)
+
+#### 2. Phase 4 Modern Frontier Dense LLM Dashboard (RMSNorm + RoPE + SwiGLU + GQA + QK-Norm)
+![Phase 4 Training Dashboard](docs/assets/phase4_modern_dense_curves.png)
+
+#### 3. Modern Dynamics vs. Modern Dense Showdown (Phase 3 vs. Phase 4)
+![Phase 3 vs Phase 4 Showdown](docs/assets/phase3_training_dynamics_vs_phase4_modern_dense.png)
+
+#### 4. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
 ![Phase 2 vs Phase 3 Showdown](docs/assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png)
 
-#### 2. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
+#### 5. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
 ![Phase 3 Training Dashboard](docs/assets/phase3_training_dynamics_curves.png)
 
-#### 3. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
+#### 6. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
 ![Phase 2 Training Dashboard](docs/assets/phase2_gpt2_baseline_curves.png)
 
 ---
@@ -67,10 +83,10 @@ notebooks/
 │   ├── 01_fresh_training.ipynb                # FlashAttention SDPA + Mixed Precision BF16/FP16
 │   ├── 02_resume_training.ipynb               # Resumes Phase 3 training
 │   └── 03_evaluate_best_model.ipynb           # Evaluates Phase 3 best model & benchmarks speedup vs Phase 2
-├── phase4_modern_dense/
+├── phase4_modern_dense/                        # [COMPLETED]
 │   ├── 01_fresh_training.ipynb                # Pre-trains Modern Dense LLM (RMSNorm, RoPE, SwiGLU, GQA)
 │   ├── 02_resume_training.ipynb               # Resumes Phase 4 pre-training
-│   └── 03_evaluate_best_model.ipynb           # Evaluates Phase 4 best model
+│   └── 03_evaluate_best_model.ipynb           # Evaluates Phase 4 best model (Val Loss 1.3308, PPL 3.78)
 ├── phase5_inference_engine/
 │   └── 01_kv_cache_and_quantization.ipynb     # KV-cache profiling & INT8 dynamic quantization
 ├── phase6_sparse_moe/
@@ -93,6 +109,18 @@ notebooks/
   └── best_meta.json         # Best step count, val loss, val perplexity, tokens seen
   ```
 - **Seamless Resuming**: All `02_resume_training.ipynb` notebooks and `Trainer.resume_from_checkpoint()` automatically restore from `best_model.pt`.
+
+---
+
+## ⚡ Adaptive Hardware VRAM Auto-Tuning Engine (`src/training/adaptive_vram.py`)
+
+A unified hardware auto-tuner dynamically detects GPU device capabilities (from 80GB H100 to 16GB T4 to CPU) and automatically tunes micro-batch sizes, gradient accumulation steps, and serving allocations across all phases:
+- **Phase 2 (GPT-2 Baseline)**: Auto-tunes unquantized FP32 batch size ($B=64$ on 24GB L4 / RTX 4090).
+- **Phases 3 & 4 (Modern Dynamics & Dense)**: Auto-tunes BF16 AMP batch size ($B=96$, 24,576 tok/step on L4, achieving 57,750 tok/s).
+- **Phase 5 (Inference Engine)**: Preallocates KV cache and calculates maximum safe serving streams.
+- **Phase 6 (Sparse DeepSeekMoE)**: Accounts for router permutation buffers and multi-expert activations.
+- **Phase 7 (Post-Training Alignment)**: Auto-tunes SFT, DPO (chosen + rejected pairs), and GRPO ($G$ prompt rollouts).
+- **Strict Iso-Token Parity**: Automatically computes `target_steps = total_token_budget // tokens_per_step` to maintain exact comparability.
 
 ---
 

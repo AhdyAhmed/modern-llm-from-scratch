@@ -200,6 +200,15 @@ def check_upload_workspace_isolation() -> str:
     return f"Upload workspace clean: {total_mb:.2f} MB (< 5.0 MB limit), 0 heavy binary leaks"
 
 
+def check_phase4_modern_dense() -> str:
+    from src.model.ablation_phase4 import audit_modern_dense_assembly, audit_swiglu
+    sw = audit_swiglu(384)
+    assert sw["is_exact_parameter_match"]
+    asmb = audit_modern_dense_assembly()
+    assert asmb["is_loss_finite"] and asmb["all_gradients_finite"]
+    return f"Modern Dense verified: SwiGLU iso-params ({sw['swiglu_parameters']:,}), loss finite ({asmb['loss_value']:.4f})"
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         try:
@@ -222,6 +231,7 @@ def main():
         ("Tokenizer Lossless Round-Trip", check_bpe_and_char_tokenizers),
         ("Memmap Zero-RAM Streaming", check_memmap_streaming),
         ("Upload Workspace Sync & Isolation", check_upload_workspace_isolation),
+        ("Phase 4 Modern Dense Architecture Verification", check_phase4_modern_dense),
     ]
 
     results = []

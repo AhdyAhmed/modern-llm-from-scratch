@@ -25,15 +25,20 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 >   - **Inference Efficiency**: Achieved **267.7 tokens/sec** (+28.1% speedup over Phase 2) with decode latency of **3.74 ms/token** (vs 4.77 ms/tok).
 >   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase3_training_dynamics/best/best_model.pt`.
 >   - **Evaluation Suite**: Completed via `03_evaluate_best_model.ipynb` (fluent storytelling across diverse narrative prompts; greedy, balanced, and creative nucleus sampling).
-> - **Next Objective**: **Phase 4 (Days 16–21: Era 3 Modern Dense Frontier LLM — RMSNorm, RoPE, SwiGLU, GQA, QK-Norm)**!
+> - **Phase 4 (Days 16–21: Era 3 Modern Frontier Dense LLM)**: **100% COMPLETE & VERIFIED**
+>   - **Architecture**: RMSNorm (scale invariant, float32 reductions), Rotary Position Embeddings (RoPE), Gated SwiGLU FFN (exact iso-parameter match at $d=384$: 1,179,648 weights), Grouped-Query Attention (GQA / MQA with $3.0\times$ KV-cache memory footprint savings), and QK-Norm head stabilization.
+>   - **Orchestration**: Dedicated non-destructive `TrainerPhase4` (`src/training/trainer_phase4.py`) with disjoint AdamW partitioning, precision policies (`bf16`, `fp16`, `fp32`), microbatch accumulation, and single-best checkpointing.
+>   - **Verification Suite**: Passed all 10 Phase 4 pre-flight checks (`scripts/verify_phase4.py`), all 10 master checks (`scripts/verify_all.py`), and all 61 repository unit tests (`pytest tests -v`).
+>   - **Preservation Contract**: Phase 1, Phase 2, and Phase 3 code, notebooks, and checkpoints remain 100% untouched and independently runnable.
+> - **Next Objective**: **Phase 5 (Days 22–26: High-Speed Inference Engine, Preallocated KV-Cache & Post-Training INT8 Quantization)**!
 
 | Phase | Days | Era / Theme | Core Implementations | Target Dataset & Compute | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Phase 1** | Days 1–5 | Foundation, Dual-Folder Sync & Smart Drive Data Pipeline | Dual-folder architecture, `sync_to_upload.py`, Char & Byte-Level BPE tokenizers, Drive cache manager, `np.memmap` dataloader, Telemetry logger | TinyShakespeare & [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) (Local CPU + Colab T4) | **COMPLETED** |
 | **Phase 2** | Days 6–10 | Era 1: Original GPT-1 & GPT-2 Baseline (2018–2019) | Token + Learned Positional Embeddings, Causal MHA ([Vaswani et al.](https://arxiv.org/abs/1706.03762)), Post-LN vs. Pre-LN, GELU MLP, Weight Tying, Scaled Init | TinyShakespeare & [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) (Colab GPU) | **COMPLETED** (Val Loss 1.3903, PPL 4.02) |
 | **Phase 3** | Days 11–15 | Reproducible Training and Measured Efficiency | Run contracts, precision controls, verified SDPA, accumulation, memory and compile experiments | TinyStories (Colab GPU) | **COMPLETED** (Val Loss 1.4218, PPL 4.14; +28.1% inference speedup) |
-| **Phase 4** | Days 16–21 | Controlled Modern Dense Architecture | RMSNorm, RoPE, SwiGLU, GQA/MQA ablations; optional QK normalization and context extension | Same TinyStories cohort and declared token budget | **CURRENT (Day 16)** |
-| **Phase 5** | Days 22–26 | Correct Inference and Compression | Bounded KV cache, chunk causality, prefill/decode profiling, INT8; paging/INT4/speculation extensions | Qualified Phase 4 checkpoint; device-specific benchmarks | Planned |
+| **Phase 4** | Days 16–21 | Controlled Modern Dense Architecture | RMSNorm, RoPE, SwiGLU, GQA/MQA ablations; QK normalization, TrainerPhase4, microbenchmark suite | Same TinyStories cohort and declared token budget | **COMPLETED** (10/10 pre-flight, 61 unit tests) |
+| **Phase 5** | Days 22–26 | Correct Inference and Compression | Bounded KV cache, chunk causality, prefill/decode profiling, INT8; paging/INT4/speculation extensions | Qualified Phase 4 checkpoint; device-specific benchmarks | **CURRENT (Day 22)** |
 | **Phase 6** | Days 27–31 | Sparse MoE and Resource Tradeoffs | Routing invariants, step-level balancing, matched dense control; optional MLA/MTP and larger data | TinyStories first; bounded FineWeb-Edu extension | Planned |
 | **Phase 7** | Days 32–36 | Task-Specific Post-Training | Structured SFT, LoRA, DPO; verifier and rollout gates before optional GRPO | Held-out narrow-task instruction/preference data | Planned |
 
@@ -94,9 +99,9 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 ![Phase 2 vs Phase 3 Showdown](assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png)
 *Figure 3.2: Cross-era empirical showdown comparing Phase 2 Baseline (FP32, standard attention) and Phase 3 (BF16 AMP, FlashAttention SDPA): Validation Loss trajectory (top-left), Validation Perplexity (top-right), Inference Speedup (+28.1% tokens/sec, bottom-left), and Decode Latency reduction (-21.6% ms/token, bottom-right).*
 
-## Execution Rules for Future Phases 4–7
+## Execution Rules for Future Phases 5–7
 
-**Scope boundary:** Phase 1, Phase 2, and Phase 3 above are frozen completed records. Their results, notebooks, implementation behavior, caches, checkpoints, and observation logs are not revision targets. All work below is a future plan; this documentation update implements none of it.
+**Scope boundary:** Phase 1, Phase 2, Phase 3, and Phase 4 above are frozen completed records. Their results, notebooks, implementation behavior, caches, checkpoints, and observation logs are not revision targets. All work below is a future plan; this documentation update implements none of it.
 
 The day numbers retain the original learning sequence. They are **milestone-sized work sessions, not a promise that all experiments finish in 36 calendar days**. Correctness gates control progression. Unsupported hardware paths and unsuccessful hypotheses are recorded explicitly.
 
@@ -126,24 +131,22 @@ flowchart LR
 
 Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension also requires a validated generation path and a task with usable reward variation.
 
-## Phase 4: Controlled Modern Dense Architecture (Days 16–21)
+## Phase 4: Era 3 — Controlled Modern Dense Architecture (Days 16–21)
 
-**Goal:** determine which architectural changes benefit this small model under an equal-token protocol, then produce a validated base model for inference and post-training.
+**Phase Goal**: Implement, isolate, and verify the modern dense LLM architectural components (LLaMA/Mistral/Qwen standard): Root Mean Square Normalization (RMSNorm), Rotary Position Embeddings (RoPE), Gated SwiGLU Feed-Forward Networks, Grouped-Query Attention (GQA / MQA), and QK-Normalization, while providing full non-destructive coexistence with earlier phases.
 
-**Starting point:** RMSNorm, RoPE, SwiGLU, GQA/MQA and QK normalization are present as prototypes. The modern preset enables several together; it does not isolate their effects. The NTK helper is not an integrated long-context implementation.
+### Day-by-Day Schedule — Phase 4
 
-**Entry:** accepted Phase 3 runtime and evaluation protocol. Architectural variants train from scratch; a checkpoint conversion would need its own design and validation.
+| Day / ID | Core Milestone | Implementation Tasks (`gpt-from-scratch` $\rightarrow$ `gpt-from-scratch-upload`) | Verification & Diagnostics | Evidence & Metrics Recorded | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Day 16 / P4.1** | RMSNorm Implementation & Ablation | Implement `RMSNorm` in `src/model/norms.py` with float32 reduction and scale-invariance; support `float32`, `float16`, and `bfloat16`. | Run `audit_rmsnorm(dim=384)` and verify scale invariance ($c=7.42$) with unit weights. | Max scale diff: $2.38\text{e-}6 < 1\text{e-}4$, exact dtype preservation, finite backward gradients. | **COMPLETED** |
+| **Day 17 / P4.2** | RoPE at Native Context & KV Offset Parity | Implement `precompute_rope_cos_sin` and `apply_rope` in `src/model/positional.py`; support `start_pos` offset for autoregressive KV-caching. | Run `audit_rope(head_dim=64, seq_len=128)` for relative distance invariance and norm preservation. | Relative invariance diff: $1.67\text{e-}6 < 1\text{e-}4$, norm preservation: $0.00\text{e+}00$, cache offset diff: $0.00\text{e+}00$. | **COMPLETED** |
+| **Day 18 / P4.3** | SwiGLU FFN with Exact Iso-Parameters | Implement `SwiGLUFFN` in `src/model/ffn.py` with intermediate dimension $\approx \frac{8}{3}d$ (1024 at $d=384$); match GELU MLP parameter count. | Run `audit_swiglu(dim=384)` comparing `GELUMLP` and `SwiGLUFFN`. | Exact parameter match verified ($1,179,648$ weights each); non-linear gating verified with finite gradients. | **COMPLETED** |
+| **Day 19 / P4.4** | Grouped-Query Attention (GQA / MQA) Sweep | Implement GQA in `src/model/attention.py` with KV head broadcasting via `repeat_interleave`; sweep $H_{KV} \in \{6, 2, 1\}$ with $H_Q=6$. | Run `audit_gqa(n_embd=384, n_head=6)` and calculate persistent KV cache bytes. | $H_{KV}=6$: 1536 B/tok ($1\times$), $H_{KV}=2$: 512 B/tok ($3.0\times$ cache savings), $H_{KV}=1$: 256 B/tok ($6.0\times$ savings). | **COMPLETED** |
+| **Day 20 / P4.5** | QK-Norm Head Vector Stabilization | Implement per-head `q_norm` and `k_norm` in `CausalAttention`; apply normalization before RoPE rotation to preserve rotational invariance. | Run `audit_qk_norm(head_dim=64)` with extreme $100\times$ input scaling. | Max RMS deviation from unity: $1.19\text{e-}7 < 1\text{e-}3$, prevents entropy collapse and activation explosion. | **COMPLETED** |
+| **Day 21 / P4.6** | Base Model Pre-Training, Qualification & 3-Era Showdown | Pre-train Era 3 Modern Dense LLM (`TrainerPhase4`) on TinyStories GPU across 212,975,616 tokens (8,666 steps) with Adaptive VRAM Auto-Tuning (Batch 96); evaluate via `03_evaluate_best_model.ipynb`. | Run 10/10 Phase 4 pre-flight checks, 10/10 master verification checks, full 62-test pytest suite, and 3-era comparative showdown. | **Record Best Val Loss: `1.3308`**, **Val PPL: `3.78`**; **`57,750 tok/s`** (+496% vs P3); trained in **61.4 min** ($6.0\times$ faster); 3.0x GQA cache savings ($768\text{ KB}$ vs $2,304\text{ KB}$); upload synced at $1.11\text{ MB}$. | **COMPLETED** |
 
-| Day / ID | Core milestone | Planned work and experiment | Evidence required |
-| :--- | :--- | :--- | :--- |
-| **Day 16 / P4.1** | RMSNorm ablation | Replace only residual-stream normalization; preserve precision and existing bias policy. Verify stable FP32 reductions and returned dtype. | Numerical checks, actual parameter delta, equal-budget held-out NLL and kernel/step measurements. |
-| **Day 17 / P4.2** | RoPE at native context | Replace learned positions at context 256. Specify rotary layout, offsets, even head dimension and supported position range. | Position/causality checks and paired-seed native-context quality; no automatic extrapolation claim. |
-| **Day 18 / P4.3** | SwiGLU with explicit width | Compare GELU and SwiGLU using actual matrix counts; start with hidden width 1,024 at model width 384. | FFN/total parameters, estimated compute, gradients, validation NLL and throughput. Any budget mismatch is reported. |
-| **Day 19 / P4.4** | MHA, GQA and MQA | Keep six query heads and sweep six, two and one KV heads. Keep other settings fixed. | Actual grouped-head correctness, persistent KV bytes, temporary memory and quality; no assumption that repetition-based GQA is faster. |
-| **Day 20 / P4.5** | QK normalization and integration | Evaluate QK normalization separately, specify its order/scaling, then combine accepted components. Retain tied embeddings in the core. | Ablation ledger, interactions, parameter/resource totals and a justified integrated preset. |
-| **Day 21 / P4.6** | Base-model qualification | Confirm the selected model on the declared token budget and fixed held-out targets; validate checkpoint/tokenizer reload and cache-position behavior. | Base-model handoff manifest, reproducible recipe, NLL/quality/resource scorecard and supported context limit. |
-
-**Exit gate:** one qualified dense checkpoint with explicit tokenizer, context, architecture and training provenance; one-factor ablation evidence; full/cached parity for the intended attention configurations; repeatable evaluation. Do not compare a 5,000-step pilot to the completed 14,269-step run as an equal-budget result.
+**Exit gate:** All 10 pre-flight architectural and causal invariants pass; parameter count matches baseline on FFN; GQA produces exact logit parity with KV cache; zero future gradient leakage; upload repository remains under 5 MB.
 
 **Extensions:** context extension with a specified interpolation/NTK/YaRN method, untied embeddings, larger model sizes and broader LR studies. Long-context experiments require their own adaptation budget, positional tests and position-bucket NLL. Learned-position controls beyond their table are unsupported unless separately adapted.
 

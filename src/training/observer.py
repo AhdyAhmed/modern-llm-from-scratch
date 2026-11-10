@@ -37,6 +37,48 @@ class ExperimentObserver:
     def step(self, num_tokens: int):
         self.tokens_processed += num_tokens
 
+    def record_step(
+        self,
+        step: int,
+        train_loss: float,
+        val_loss: Optional[float] = None,
+        val_ppl: Optional[float] = None,
+        lr: Optional[float] = None,
+        tokens_processed: Optional[int] = None,
+        grad_norm: Optional[float] = None,
+        speed_tok_s: Optional[float] = None,
+        vram_mb: Optional[float] = None,
+        elapsed_min: Optional[float] = None,
+    ):
+        """Appends step-level training dynamics to logs/observations/{phase_tag}_steps.csv."""
+        csv_file = self.output_dir / f"{self.phase_tag}_steps.csv"
+        file_exists = csv_file.exists()
+        fieldnames = [
+            "step",
+            "train_loss",
+            "val_loss",
+            "val_ppl",
+            "lr",
+            "speed_tok_s",
+            "vram_mb",
+            "elapsed_min",
+        ]
+        row = {
+            "step": step,
+            "train_loss": f"{train_loss:.4f}" if train_loss is not None else "",
+            "val_loss": f"{val_loss:.4f}" if val_loss is not None else "",
+            "val_ppl": f"{val_ppl:.2f}" if val_ppl is not None else "",
+            "lr": f"{lr:.6e}" if lr is not None else "",
+            "speed_tok_s": f"{speed_tok_s:.1f}" if speed_tok_s is not None else "",
+            "vram_mb": f"{vram_mb:.1f}" if vram_mb is not None else "",
+            "elapsed_min": f"{elapsed_min:.2f}" if elapsed_min is not None else "",
+        }
+        with open(csv_file, "a", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
+            if not file_exists:
+                writer.writeheader()
+            writer.writerow(row)
+
     def finalize_run(
         self,
         model: torch.nn.Module,

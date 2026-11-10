@@ -60,6 +60,16 @@ def test_observer_report_generation(tmp_path: Path):
     device = torch.device("cpu")
     obs.start_run(device)
     obs.step(100)
+    obs.record_step(
+        step=10,
+        train_loss=3.8,
+        val_loss=3.5,
+        val_ppl=33.1,
+        lr=1e-3,
+        speed_tok_s=5000.0,
+        vram_mb=120.0,
+        elapsed_min=0.5,
+    )
 
     cfg = get_tiny_test_config()
     model = GPTModel(cfg)
@@ -69,3 +79,4 @@ def test_observer_report_generation(tmp_path: Path):
     assert summary["val_loss"] == 3.5
     assert (tmp_path / "test_phase.md").exists()
     assert (tmp_path / "metrics_history.csv").exists()
+    assert (tmp_path / "test_phase_steps.csv").exists()

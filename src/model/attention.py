@@ -14,7 +14,7 @@ Implements:
 """
 
 import math
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -144,9 +144,10 @@ class CausalAttention(nn.Module):
         self,
         x: torch.Tensor,
         rope_cos_sin: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
-        kv_cache: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
+        kv_cache: Optional[Any] = None,
         start_pos: int = 0,
-    ) -> Tuple[torch.Tensor, Optional[Tuple[torch.Tensor, torch.Tensor]]]:
+        layer_idx: int = 0,
+    ) -> Tuple[torch.Tensor, Optional[Any]]:
         B, T, C = x.size()
 
         # Project and reshape into heads: (B, H, T, D)
@@ -166,10 +167,18 @@ class CausalAttention(nn.Module):
 
         # Append to KV cache if provided
         if kv_cache is not None:
-            k_prev, v_prev = kv_cache
-            k = torch.cat([k_prev, k], dim=2)
-            v = torch.cat([v_prev, v], dim=2)
-        new_kv_cache = (k, v)
+            if hasattr(kv_cache, "update"):
+                # Preallocated contiguous cache (StaticKVCache)
+                k, v = kv_cache.update(layer_idx, k, v, start_pos)
+                new_kv_cache = kv_cache
+            else:
+                # Legacy tuple (k_prev, v_prev)
+                k_prev, v_prev = kv_cache
+                k = torch.cat([k_prev, k], dim=2)
+                v = torch.cat([v_prev, v], dim=2)
+                new_kv_cache = (k, v)
+        else:
+            new_kv_cache = (k, v)
 
         # Broadcast KV heads for GQA / MQA if num_queries_per_kv > 1
         if self.num_queries_per_kv > 1:
@@ -178,10 +187,34 @@ class CausalAttention(nn.Module):
         else:
             k_expanded, v_expanded = k, v
 
+        T_k = k.size(2)
+
         # Attention computation
-        if self.use_flash_sdp:
-            # During single-token decode with KV cache, query attends over all keys, so is_causal is False
-            is_causal = kv_cache is None and T > 1
+        if kv_cache is not None and start_pos > 0 and T > 1:
+            # Chunked multi-token decode: build non-square offset-aware causal mask
+            q_pos = start_pos + torch.arange(T, device=x.device).unsqueeze(1)  # [T, 1]
+            k_pos = torch.arange(T_k, device=x.device).unsqueeze(0)            # [1, T_k]
+            chunk_mask = (q_pos >= k_pos).unsqueeze(0).unsqueeze(0)           # [1, 1, T, T_k]
+
+            if self.use_flash_sdp:
+                y = F.scaled_dot_product_attention(
+                    q,
+                    k_expanded,
+                    v_expanded,
+                    attn_mask=chunk_mask,
+                    dropout_p=self.dropout if self.training else 0.0,
+                    is_causal=False,
+                )
+            else:
+                att = (q @ k_expanded.transpose(-2, -1)) * (1.0 / math.sqrt(self.head_dim))
+                att = att.masked_fill(~chunk_mask, float("-inf"))
+                att = F.softmax(att, dim=-1)
+                att = self.attn_dropout(att)
+                y = att @ v_expanded
+        elif self.use_flash_sdp:
+            # Single-token decode attends to all available keys (is_causal=False)
+            # Prefill (start_pos == 0, T > 1) uses causal mask
+            is_causal = (kv_cache is None or start_pos == 0) and T > 1
             y = F.scaled_dot_product_attention(
                 q,
                 k_expanded,
@@ -192,7 +225,7 @@ class CausalAttention(nn.Module):
             )
         else:
             att = (q @ k_expanded.transpose(-2, -1)) * (1.0 / math.sqrt(self.head_dim))
-            if kv_cache is None:
+            if kv_cache is None or start_pos == 0:
                 att = att.masked_fill(self.causal_mask[:, :, :T, :T] == 0, float("-inf"))
             att = F.softmax(att, dim=-1)
             att = self.attn_dropout(att)

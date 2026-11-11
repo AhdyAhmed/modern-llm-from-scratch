@@ -8,7 +8,7 @@ Assembles:
 """
 
 import math
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -24,8 +24,9 @@ from src.model.positional import precompute_rope_cos_sin
 class GPTBlock(nn.Module):
     """Modular Transformer decoder block supporting Pre-LN (GPT-2+) and Post-LN (GPT-1)."""
 
-    def __init__(self, config: ModelConfig):
+    def __init__(self, config: ModelConfig, layer_idx: int = 0):
         super().__init__()
+        self.layer_idx = layer_idx
         self.norm_pos = config.norm_pos
         self.ln_1 = build_norm(config)
         self.attn = CausalAttention(config)
@@ -42,15 +43,19 @@ class GPTBlock(nn.Module):
         self,
         x: torch.Tensor,
         rope_cos_sin: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
-        kv_cache: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
+        kv_cache: Optional[Any] = None,
         start_pos: int = 0,
-    ) -> Tuple[torch.Tensor, Optional[Tuple[torch.Tensor, torch.Tensor]]]:
+    ) -> Tuple[torch.Tensor, Optional[Any]]:
         if self.norm_pos == "pre":
-            attn_out, new_kv = self.attn(self.ln_1(x), rope_cos_sin, kv_cache, start_pos)
+            attn_out, new_kv = self.attn(
+                self.ln_1(x), rope_cos_sin, kv_cache, start_pos, layer_idx=self.layer_idx
+            )
             x = x + attn_out
             x = x + self.ffn(self.ln_2(x))
         else:
-            attn_out, new_kv = self.attn(x, rope_cos_sin, kv_cache, start_pos)
+            attn_out, new_kv = self.attn(
+                x, rope_cos_sin, kv_cache, start_pos, layer_idx=self.layer_idx
+            )
             x = self.ln_1(x + attn_out)
             x = self.ln_2(x + self.ffn(x))
         return x, new_kv
@@ -74,7 +79,7 @@ class GPTModel(nn.Module):
             else None
         )
         self.drop = nn.Dropout(config.dropout)
-        self.blocks = nn.ModuleList([GPTBlock(config) for _ in range(config.n_layer)])
+        self.blocks = nn.ModuleList([GPTBlock(config, layer_idx=i) for i in range(config.n_layer)])
         self.ln_f = build_norm(config) if config.norm_pos == "pre" else nn.Identity()
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
 
@@ -109,9 +114,9 @@ class GPTModel(nn.Module):
         self,
         idx: torch.Tensor,
         targets: Optional[torch.Tensor] = None,
-        kv_caches: Optional[List[Tuple[torch.Tensor, torch.Tensor]]] = None,
+        kv_caches: Optional[Union[List[Tuple[torch.Tensor, torch.Tensor]], Any]] = None,
         start_pos: int = 0,
-    ) -> Tuple[torch.Tensor, Optional[torch.Tensor], List[Tuple[torch.Tensor, torch.Tensor]]]:
+    ) -> Tuple[torch.Tensor, Optional[torch.Tensor], Any]:
         B, T = idx.size()
 
         # Token embeddings
@@ -128,11 +133,18 @@ class GPTModel(nn.Module):
             (self.rope_cos, self.rope_sin) if self.config.pos_encoding == "rope" else None
         )
 
-        new_kv_caches = []
+        is_static_cache = hasattr(kv_caches, "update")
+        new_kv_caches = kv_caches if is_static_cache else []
         for i, block in enumerate(self.blocks):
-            layer_cache = kv_caches[i] if kv_caches is not None else None
+            if is_static_cache:
+                layer_cache = kv_caches
+            elif kv_caches is not None:
+                layer_cache = kv_caches[i]
+            else:
+                layer_cache = None
             x, updated_cache = block(x, rope_cos_sin, layer_cache, start_pos=start_pos)
-            new_kv_caches.append(updated_cache)
+            if not is_static_cache:
+                new_kv_caches.append(updated_cache)
 
         x = self.ln_f(x)
         logits = self.lm_head(x)

@@ -76,7 +76,7 @@ def run_benchmark_comparison(
         torch.cuda.reset_peak_memory_stats(device)
         torch.cuda.synchronize()
 
-    t0 = time.time()
+    t0 = time.perf_counter()
     for _ in range(bench_steps):
         opt_base.zero_grad(set_to_none=True)
         _, loss, _ = model_base(xb, yb)
@@ -85,7 +85,7 @@ def run_benchmark_comparison(
 
     if device.type == "cuda":
         torch.cuda.synchronize()
-    elapsed_base = time.time() - t0
+    elapsed_base = max(1e-6, time.perf_counter() - t0)
     ms_per_step_base = (elapsed_base / bench_steps) * 1000.0
     tok_per_sec_base = (bench_steps * tokens_per_step) / elapsed_base
     vram_base = (
@@ -138,7 +138,7 @@ def run_benchmark_comparison(
         torch.cuda.reset_peak_memory_stats(device)
         torch.cuda.synchronize()
 
-    t0 = time.time()
+    t0 = time.perf_counter()
     for _ in range(bench_steps):
         opt_p3.zero_grad(set_to_none=True)
         with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_cuda):
@@ -149,7 +149,7 @@ def run_benchmark_comparison(
 
     if device.type == "cuda":
         torch.cuda.synchronize()
-    elapsed_p3 = time.time() - t0
+    elapsed_p3 = max(1e-6, time.perf_counter() - t0)
     ms_per_step_p3 = (elapsed_p3 / bench_steps) * 1000.0
     tok_per_sec_p3 = (bench_steps * tokens_per_step) / elapsed_p3
     vram_p3 = (

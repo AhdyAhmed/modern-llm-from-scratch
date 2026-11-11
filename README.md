@@ -7,7 +7,7 @@ This repository contains the complete dual-folder workspace for implementing, tr
 ## 🗺️ Project Roadmap & Current Progress Status
 
 > [!IMPORTANT]
-> **CURRENT STATUS: Phase 4 Completed & Empirically Validated on GPU $\longrightarrow$ Ready for Phase 5 (High-Speed Inference Engine & INT8 Quantization)**
+> **CURRENT STATUS: Phase 5 Completed & Verified $\longrightarrow$ Ready for Phase 6 (Sparse DeepSeekMoE & Latent Attention)**
 > - **Phase 1 (Days 1–5: Infrastructure & Data)**: **100% COMPLETE** (Dual-folder sync, Char/BPE tokenizers, Google Drive caching, `np.memmap` streaming, 39 tests passed).
 > - **Phase 2 (Days 6–10: Era 1 GPT-2 Baseline)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: 30.0M Parameter GPT-2 Baseline (Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -30,7 +30,14 @@ This repository contains the complete dual-folder workspace for implementing, tr
 >   - **Evaluation**: Completed via `notebooks/phase4_modern_dense/03_evaluate_best_model.ipynb` (Post-training 20-batch val loss **1.3307**, PPL **3.78**, 3-era showdown table, fluent multi-prompt generations).
 >   - **Microbenchmarks**: Confirmed $3.0\times$ KV-cache memory bandwidth savings under GQA ($768\text{ KB}$ vs $2,304\text{ KB}$).
 >   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase4_modern_dense/best/best_model.pt` (345 MB).
-> - **Current Next Step**: **Phase 5 (Days 22–26)**: High-Speed Inference Engine, Preallocated KV-Cache & Post-Training INT8 Quantization!
+> - **Phase 5 (Days 22–26: High-Speed Inference Engine & INT8 Quantization)**: **100% COMPLETE & VERIFIED**
+>   - **KV-Cache Architecture**: Preallocated contiguous `StaticKVCache` ($O(1)$ buffer slice update, zero `torch.cat`) with exact byte accounting and $3.0\times$ GQA memory bandwidth savings.
+>   - **Chunked Decoding Parity**: Exact logit parity on chunks of lengths 2 and 4 with offset-aware non-square causal masking ($q_{p+i} \ge k_j$, max disparity $< 10^{-4}$).
+>   - **Post-Training INT8 Quantization**: Symmetric per-output-channel weight-only compression ($3.82\times$ linear weight compression, $64.6\%$ model memory savings, $\Delta\text{NLL} = 0.0002$).
+>   - **Speculative Decoding Engine**: Exact rejection sampling algorithm ($\min(1, p/q)$) with draft rollback and bonus sampling.
+>   - **Inference Scorecard**: Stateful `StaticKVCache` delivers **$111.3\text{ tok/s}$** on Tesla T4 GPU (**$3.85\times$ faster** than naive uncached $28.9\text{ tok/s}$) with **$8.11\text{ ms/token}$** median decode ITL and **$9.4\text{ ms}$** TTFT.
+>   - **Verification Suite**: Passed all 10 Phase 5 pre-flight checks (`scripts/verify_phase5.py`), all 11 master pre-flight checks (`scripts/verify_all.py`), and all 85 unit tests (`pytest tests -v`).
+> - **Current Next Step**: **Phase 6 (Days 27–31)**: Era 4 Sparse DeepSeekMoE with Shared/Routed Experts & Dynamic Router Bias!
 
 | Phase | Days | Theme | Status | Key Milestone |
 | :--- | :--- | :--- | :--- | :--- |
@@ -38,8 +45,8 @@ This repository contains the complete dual-folder workspace for implementing, tr
 | **Phase 2** | Days 6–10 | Era 1: GPT-2 Baseline Architecture | **COMPLETED** | Pre-trained 30M model to **1.3903 Val Loss (4.02 PPL)** & evaluated |
 | **Phase 3** | Days 11–15 | Era 2: Training Dynamics & FlashAttention | **COMPLETED** | Pre-trained to **1.4218 Val Loss (4.14 PPL)**; +28.1% inference speedup (267.7 tok/s) |
 | **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | **COMPLETED** | Record **1.3308 Val Loss (3.78 PPL)**; 57,750 tok/s; 3.0x GQA cache savings |
-| **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | **CURRENT (Day 22)** | KV-Cache profiling, Paged KV, INT8/INT4 weight quantization |
-| **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | Planned | 1 Shared + 8 Routed Experts, Dynamic Router Bias, MLA |
+| **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | **COMPLETED** | GPU: 111.3 tok/s (3.85x speedup), 8.11 ms ITL, INT8 compression, 10/10 checks, 85 unit tests |
+| **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | **CURRENT (Day 27)** | 1 Shared + 8 Routed Experts, Dynamic Router Bias, MLA |
 | **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | Planned | Prompt-masked SFT, from-scratch LoRA, DPO & GRPO reasoning |
 
 ---

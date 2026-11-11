@@ -209,6 +209,30 @@ def check_phase4_modern_dense() -> str:
     return f"Modern Dense verified: SwiGLU iso-params ({sw['swiglu_parameters']:,}), loss finite ({asmb['loss_value']:.4f})"
 
 
+def check_phase5_inference_engine() -> str:
+    from src.inference.kv_cache import StaticKVCache
+    from src.inference.quantization import quantize_model_int8, get_model_quantization_stats
+
+    cfg = get_era3_modern_config(vocab_size=50, block_size=16, n_layer=2, n_head=2, n_kv_head=2, n_embd=32)
+    model = GPTModel(cfg).eval()
+    cache = StaticKVCache(cfg, batch_size=1, max_seq_len=16)
+
+    # Autoregressive logit parity
+    prompt = torch.randint(0, 50, (1, 4))
+    next_tok = torch.randint(0, 50, (1, 1))
+    model(prompt, kv_caches=cache, start_pos=0)
+    logits_c, _, _ = model(next_tok, kv_caches=cache, start_pos=4)
+    logits_u, _, _ = model(torch.cat([prompt, next_tok], dim=1))
+    diff = (logits_c[:, -1, :] - logits_u[:, -1, :]).abs().max().item()
+    assert diff < 1e-4, f"Parity failed: {diff}"
+
+    # INT8 Quantization compression
+    model_q = quantize_model_int8(model, copy_model=True)
+    stats = get_model_quantization_stats(model, model_q)
+    assert stats["compression_ratio"] > 1.2
+    return f"Inference engine & INT8 verified: KV logit diff {diff:.2e} < 1e-4, INT8 compression: {stats['compression_ratio']}x"
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         try:
@@ -232,6 +256,7 @@ def main():
         ("Memmap Zero-RAM Streaming", check_memmap_streaming),
         ("Upload Workspace Sync & Isolation", check_upload_workspace_isolation),
         ("Phase 4 Modern Dense Architecture Verification", check_phase4_modern_dense),
+        ("Phase 5 Inference Engine & INT8 Quantization", check_phase5_inference_engine),
     ]
 
     results = []

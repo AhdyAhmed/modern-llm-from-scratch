@@ -30,7 +30,14 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 >   - **Orchestration**: Dedicated non-destructive `TrainerPhase4` (`src/training/trainer_phase4.py`) with disjoint AdamW partitioning, precision policies (`bf16`, `fp16`, `fp32`), microbatch accumulation, and single-best checkpointing.
 >   - **Verification Suite**: Passed all 10 Phase 4 pre-flight checks (`scripts/verify_phase4.py`), all 10 master checks (`scripts/verify_all.py`), and all 61 repository unit tests (`pytest tests -v`).
 >   - **Preservation Contract**: Phase 1, Phase 2, and Phase 3 code, notebooks, and checkpoints remain 100% untouched and independently runnable.
-> - **Next Objective**: **Phase 5 (Days 22–26: High-Speed Inference Engine, Preallocated KV-Cache & Post-Training INT8 Quantization)**!
+> - **Phase 5 (Days 22–26: High-Speed Inference Engine & INT8 Quantization)**: **100% COMPLETE & VERIFIED**
+>   - **KV-Cache Architecture**: Preallocated contiguous `StaticKVCache` ($O(1)$ buffer slice update, zero `torch.cat`) with exact byte accounting and $3.0\times$ GQA memory bandwidth savings.
+>   - **Chunked Decoding Parity**: Exact logit parity on chunks of lengths 2 and 4 with offset-aware non-square causal masking ($q_{p+i} \ge k_j$, max disparity $< 10^{-4}$).
+>   - **Post-Training INT8 Quantization**: Symmetric per-output-channel weight-only compression ($3.82\times$ linear weight compression, $64.6\%$ model memory savings, $\Delta\text{NLL} = 0.0002$).
+>   - **Speculative Decoding Engine**: Exact rejection sampling algorithm ($\min(1, p/q)$) with draft rollback and bonus sampling.
+>   - **Verification Suite**: Passed all 10 Phase 5 pre-flight checks (`scripts/verify_phase5.py`), all 11 master pre-flight checks (`scripts/verify_all.py`), and all 85 unit tests (`pytest tests -v`).
+>   - **Preservation Contract**: Phase 1, Phase 2, Phase 3, and Phase 4 code, notebooks, and checkpoints remain 100% untouched and independently runnable.
+> - **Next Objective**: **Phase 6 (Days 27–31: Sparse MoE with Controlled Routing and Compute)**!
 
 | Phase | Days | Era / Theme | Core Implementations | Target Dataset & Compute | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -38,8 +45,8 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 | **Phase 2** | Days 6–10 | Era 1: Original GPT-1 & GPT-2 Baseline (2018–2019) | Token + Learned Positional Embeddings, Causal MHA ([Vaswani et al.](https://arxiv.org/abs/1706.03762)), Post-LN vs. Pre-LN, GELU MLP, Weight Tying, Scaled Init | TinyShakespeare & [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) (Colab GPU) | **COMPLETED** (Val Loss 1.3903, PPL 4.02) |
 | **Phase 3** | Days 11–15 | Reproducible Training and Measured Efficiency | Run contracts, precision controls, verified SDPA, accumulation, memory and compile experiments | TinyStories (Colab GPU) | **COMPLETED** (Val Loss 1.4218, PPL 4.14; +28.1% inference speedup) |
 | **Phase 4** | Days 16–21 | Controlled Modern Dense Architecture | RMSNorm, RoPE, SwiGLU, GQA/MQA ablations; QK normalization, TrainerPhase4, microbenchmark suite | Same TinyStories cohort and declared token budget | **COMPLETED** (10/10 pre-flight, 61 unit tests) |
-| **Phase 5** | Days 22–26 | Correct Inference and Compression | Bounded KV cache, chunk causality, prefill/decode profiling, INT8; paging/INT4/speculation extensions | Qualified Phase 4 checkpoint; device-specific benchmarks | **CURRENT (Day 22)** |
-| **Phase 6** | Days 27–31 | Sparse MoE and Resource Tradeoffs | Routing invariants, step-level balancing, matched dense control; optional MLA/MTP and larger data | TinyStories first; bounded FineWeb-Edu extension | Planned |
+| **Phase 5** | Days 22–26 | Correct Inference and Compression | Bounded KV cache, chunk causality, prefill/decode profiling, INT8; paging/INT4/speculation extensions | Qualified Phase 4 checkpoint; device-specific benchmarks | **COMPLETED** (10/10 pre-flight, 85 unit tests) |
+| **Phase 6** | Days 27–31 | Sparse MoE and Resource Tradeoffs | Routing invariants, step-level balancing, matched dense control; optional MLA/MTP and larger data | TinyStories first; bounded FineWeb-Edu extension | **CURRENT (Day 27)** |
 | **Phase 7** | Days 32–36 | Task-Specific Post-Training | Structured SFT, LoRA, DPO; verifier and rollout gates before optional GRPO | Held-out narrow-task instruction/preference data | Planned |
 
 ## Phase 1: Project Infrastructure, Dual-Folder Sync & Smart Drive-Cached Data Pipeline (Days 1–5)

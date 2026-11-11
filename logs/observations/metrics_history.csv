@@ -2,3 +2,4 @@ phase_tag,device,total_params,tokens_processed,elapsed_seconds,tokens_per_sec,pe
 phase2_gpt2_baseline,cuda,30018816,215994368,1814.11,119063.6,3144.97,1.5624,4.77,26366,"215,994,368",30.2 min,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase2_gpt2_baseline.md
 phase2_gpt2_baseline,cuda,30018816,233783296,22187.44,10536.7,10767.08,1.3916,4.02,14269,"233,783,296",369.8 min,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase2_gpt2_baseline.md
 phase4_modern_dense,cuda,28741632,0,3689.04,0.0,15917.46,1.3308,3.78,8666,1.330799973011017,1.330799973011017,3.784069330407249,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase4_modern_dense.md
+phase5_inference_engine,cuda,28741632,64,0.575,111.3,109.6,1.3308,3.78,64,64,575.0 ms,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase5_inference_engine.md

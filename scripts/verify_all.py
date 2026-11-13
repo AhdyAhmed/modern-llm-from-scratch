@@ -233,6 +233,35 @@ def check_phase5_inference_engine() -> str:
     return f"Inference engine & INT8 verified: KV logit diff {diff:.2e} < 1e-4, INT8 compression: {stats['compression_ratio']}x"
 
 
+def check_phase6_deepseek_moe() -> str:
+    from src.model.moe import DeepSeekMoE, MoERouter, compare_dense_vs_moe_budget
+    cfg = get_tiny_test_config(n_embd=32, num_routed_experts=4, num_experts_per_tok=2, num_shared_experts=1)
+    moe = DeepSeekMoE(cfg, expert_hidden_dim=32).eval()
+
+    # 1. Dropless count conservation
+    x = torch.randn(2, 8, 32)
+    _, aux_loss, stats = moe(x, return_routing_info=True)
+    expected_assignments = 16 * 2
+    assert stats.expert_counts.sum().item() == expected_assignments
+
+    # 2. Token permutation equivariance
+    perm = torch.randperm(16)
+    inv_perm = torch.argsort(perm)
+    x_flat = x.view(16, 32)
+    with torch.no_grad():
+        out1 = moe(x).view(16, 32)
+        out2 = moe(x_flat[perm].unsqueeze(0)).view(16, 32)
+    max_diff = (out1 - out2[inv_perm]).abs().max().item()
+    assert max_diff < 1e-5
+
+    # 3. Iso-compute parameter accounting
+    card = compare_dense_vs_moe_budget(n_embd=384, dense_ffn_dim=1024, moe_expert_dims=(341,), num_shared=1, num_routed=8, top_k=2)
+    iso = card["moe_variants"]["moe_dim_341"]
+    assert abs(iso["active_ffn_param_diff_pct"]) < 0.25
+
+    return f"DeepSeekMoE verified: Count conserved ({expected_assignments}), iso-compute matched ({iso['active_ffn_param_diff_pct']:.2f}%), permutation equivariant ({max_diff:.2e})"
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         try:
@@ -257,6 +286,7 @@ def main():
         ("Upload Workspace Sync & Isolation", check_upload_workspace_isolation),
         ("Phase 4 Modern Dense Architecture Verification", check_phase4_modern_dense),
         ("Phase 5 Inference Engine & INT8 Quantization", check_phase5_inference_engine),
+        ("Phase 6 Sparse DeepSeekMoE Verification", check_phase6_deepseek_moe),
     ]
 
     results = []

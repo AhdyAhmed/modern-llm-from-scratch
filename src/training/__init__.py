@@ -27,6 +27,8 @@ from src.training.scheduler import CosineWarmupScheduler, get_cosine_lr
 from src.training.train import Trainer, run_phase_experiment
 from src.training.trainer_phase3 import Phase3TrainingConfig, TrainerPhase3
 from src.training.trainer_phase4 import Phase4TrainingConfig, TrainerPhase4
+from src.training.trainer_phase6 import Phase6TrainingConfig, TrainerPhase6
+from src.training.optimizer_phase6 import configure_optimizers_phase6
 
 __all__ = [
     "Trainer",
@@ -34,6 +36,9 @@ __all__ = [
     "Phase3TrainingConfig",
     "TrainerPhase4",
     "Phase4TrainingConfig",
+    "TrainerPhase6",
+    "Phase6TrainingConfig",
+    "configure_optimizers_phase6",
     "CheckpointManager",
     "run_phase_experiment",
     "configure_optimizers",

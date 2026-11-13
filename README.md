@@ -7,7 +7,7 @@ This repository contains the complete dual-folder workspace for implementing, tr
 ## 🗺️ Project Roadmap & Current Progress Status
 
 > [!IMPORTANT]
-> **CURRENT STATUS: Phase 5 Completed & Verified $\longrightarrow$ Ready for Phase 6 (Sparse DeepSeekMoE & Latent Attention)**
+> **CURRENT STATUS: Phase 6 Completed & Verified $\longrightarrow$ Ready for Phase 7 (Post-Training Alignment & Reasoning)**
 > - **Phase 1 (Days 1–5: Infrastructure & Data)**: **100% COMPLETE** (Dual-folder sync, Char/BPE tokenizers, Google Drive caching, `np.memmap` streaming, 39 tests passed).
 > - **Phase 2 (Days 6–10: Era 1 GPT-2 Baseline)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: 30.0M Parameter GPT-2 Baseline (Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -37,7 +37,15 @@ This repository contains the complete dual-folder workspace for implementing, tr
 >   - **Speculative Decoding Engine**: Exact rejection sampling algorithm ($\min(1, p/q)$) with draft rollback and bonus sampling.
 >   - **Inference Scorecard**: Stateful `StaticKVCache` delivers **$111.3\text{ tok/s}$** on Tesla T4 GPU (**$3.85\times$ faster** than naive uncached $28.9\text{ tok/s}$) with **$8.11\text{ ms/token}$** median decode ITL and **$9.4\text{ ms}$** TTFT.
 >   - **Verification Suite**: Passed all 10 Phase 5 pre-flight checks (`scripts/verify_phase5.py`), all 11 master pre-flight checks (`scripts/verify_all.py`), and all 85 unit tests (`pytest tests -v`).
-> - **Current Next Step**: **Phase 6 (Days 27–31)**: Era 4 Sparse DeepSeekMoE with Shared/Routed Experts & Dynamic Router Bias!
+> - **Phase 6 (Days 27–31: Era 4 Sparse DeepSeekMoE Architecture & Balancing)**: **100% COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+>   - **Trained Model**: 42.8M Parameter Sparse DeepSeekMoE Model (1 Shared Expert + 8 Fine-Grained Routed Experts, Top-2 Routing, exact iso-compute $d_{exp}^{iso} = 341$, 28.7M Active Parameters per token).
+>   - **Empirical Milestone**: Pre-trained on [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) on NVIDIA L4 GPU across **212,975,616 tokens** (8,666 steps, 84.7 min) at **41,904 tok/s** with dynamic selection bias balancing ($\Delta b_e = \gamma \cdot \text{sign}(\bar{c} - c_e)$).
+>   - **Record Empirical Results**: Best Validation Loss: **`1.2909`** | Validation Perplexity: **`3.64`** (Lowest loss and perplexity across all 4 project eras on identical ~213M token budget).
+>   - **Evaluation Suite**: Completed via `notebooks/phase6_sparse_moe/03_evaluate_best_model.ipynb` (fluent multi-prompt narrative storytelling; balanced routing distribution across all 8 routed experts with 0 empty experts; 4-era comparative scorecard).
+>   - **Dispatch Parity**: Contiguous grouped dispatch achieved $0.00\text{e+}00$ CUDA numerical disparity vs reference with clean gradient parity.
+>   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase6_deepseek_moe/best/best_model.pt` (491 MB).
+>   - **Verification Suite**: Passed all 14 Phase 6 pre-flight checks (`scripts/verify_phase6.py`), all 12 master pre-flight checks (`scripts/verify_all.py`), and all 100 pytest unit tests (`pytest tests -v`).
+>   - **Next Milestone**: **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**!
 
 | Phase | Days | Theme | Status | Key Milestone |
 | :--- | :--- | :--- | :--- | :--- |
@@ -46,29 +54,45 @@ This repository contains the complete dual-folder workspace for implementing, tr
 | **Phase 3** | Days 11–15 | Era 2: Training Dynamics & FlashAttention | **COMPLETED** | Pre-trained to **1.4218 Val Loss (4.14 PPL)**; +28.1% inference speedup (267.7 tok/s) |
 | **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | **COMPLETED** | Record **1.3308 Val Loss (3.78 PPL)**; 57,750 tok/s; 3.0x GQA cache savings |
 | **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | **COMPLETED** | GPU: 111.3 tok/s (3.85x speedup), 8.11 ms ITL, INT8 compression, 10/10 checks, 85 unit tests |
-| **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | **CURRENT (Day 27)** | 1 Shared + 8 Routed Experts, Dynamic Router Bias, MLA |
+| **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | **COMPLETED** | **Record 1.2909 Val Loss (3.64 PPL)**; 1 Shared + 8 Routed, Iso-Compute ($d_{exp}=341$), 14/14 checks, 100 tests |
 | **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | Planned | Prompt-masked SFT, from-scratch LoRA, DPO & GRPO reasoning |
 
 ---
 
 ### 📊 Training Visualizations & Empirical Telemetry Dashboards
 
-#### 1. 3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)
+#### 1. 4-Era Cross-Architectural Showdown: GPT-2 to Sparse DeepSeekMoE
+![4-Era Comparative Showdown](docs/assets/four_era_comparative_curves.png)
+*Figure 1.1: 4-Era comparative showdown across identical ~213M token budget on TinyStories. Phase 6 Sparse DeepSeekMoE achieves record validation loss (1.2909) and lowest perplexity (3.64) at matched active compute (28.7M active params / token) while scaling stored capacity to 42.9M parameters.*
+
+#### 2. Phase 6 Sparse DeepSeekMoE Pre-Training Dynamics & Telemetry Dashboard
+![Phase 6 Training Dashboard](docs/assets/phase6_deepseek_moe_curves.png)
+*Figure 1.2: Phase 6 Sparse DeepSeekMoE pre-training dynamics across 213M tokens (8,666 steps on NVIDIA L4 GPU at 41,904 tok/s). Shows smooth cross-entropy loss convergence down to 1.2909 (top-left), perplexity decay to 3.64 (top-right), stable routing entropy maintained near theoretical maximum ln(8) ≈ 2.0794 (bottom-left), and hardware telemetry (bottom-right).*
+
+#### 3. Phase 6 DeepSeekMoE Routing Health & Expert Utilization Audit
+![Phase 6 Routing Health Audit](docs/assets/phase6_moe_routing_health.png)
+*Figure 1.3: Empirical routing health audit across all 6 Transformer layers. Demonstrates near-perfect uniform load distribution across all 8 routed experts (~12.5% per expert, zero dead experts), high routing entropy (≥ 99.5% of max), dynamic router selection bias vectors (Δb_e), and bounded load coefficient of variation (CV < 5%).*
+
+#### 4. Phase 5 High-Speed Inference Engine & INT8 Quantization Scorecard
+![Phase 5 Inference & Quantization Scorecard](docs/assets/phase5_inference_and_quantization.png)
+*Figure 1.4: Phase 5 inference qualification on Tesla T4 GPU. Shows 3.85x generation throughput acceleration with preallocated contiguous StaticKVCache (111.3 tok/s vs 28.9 tok/s), 9.4 ms TTFT and 8.11 ms ITL, exact 3.0x GQA KV-cache memory bandwidth savings across sequence length, and 24.4% model weight compression under symmetric INT8 quantization with negligible rounding error.*
+
+#### 5. 3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)
 ![3-Era Comparative Showdown](docs/assets/three_era_comparative_curves.png)
 
-#### 2. Phase 4 Modern Frontier Dense LLM Dashboard (RMSNorm + RoPE + SwiGLU + GQA + QK-Norm)
+#### 6. Phase 4 Modern Frontier Dense LLM Dashboard (RMSNorm + RoPE + SwiGLU + GQA + QK-Norm)
 ![Phase 4 Training Dashboard](docs/assets/phase4_modern_dense_curves.png)
 
-#### 3. Modern Dynamics vs. Modern Dense Showdown (Phase 3 vs. Phase 4)
+#### 7. Modern Dynamics vs. Modern Dense Showdown (Phase 3 vs. Phase 4)
 ![Phase 3 vs Phase 4 Showdown](docs/assets/phase3_training_dynamics_vs_phase4_modern_dense.png)
 
-#### 4. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
+#### 8. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
 ![Phase 2 vs Phase 3 Showdown](docs/assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png)
 
-#### 5. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
+#### 9. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
 ![Phase 3 Training Dashboard](docs/assets/phase3_training_dynamics_curves.png)
 
-#### 6. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
+#### 10. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
 ![Phase 2 Training Dashboard](docs/assets/phase2_gpt2_baseline_curves.png)
 
 ---
@@ -96,10 +120,11 @@ notebooks/
 │   └── 03_evaluate_best_model.ipynb           # Evaluates Phase 4 best model (Val Loss 1.3308, PPL 3.78)
 ├── phase5_inference_engine/
 │   └── 01_kv_cache_and_quantization.ipynb     # KV-cache profiling & INT8 dynamic quantization
-├── phase6_sparse_moe/
+├── phase6_sparse_moe/                          # [COMPLETED]
 │   ├── 01_fresh_training.ipynb                # DeepSeekMoE (1 Shared + 8 Routed Experts, dynamic router bias)
-│   └── 02_resume_training.ipynb               # Resumes Phase 6 MoE training
-└── phase7_alignment_and_reasoning/
+│   ├── 02_resume_training.ipynb               # Resumes Phase 6 MoE training
+│   └── 03_evaluate_best_model.ipynb           # Evaluates Phase 6 best model & 4-era comparative showdown
+├── phase7_alignment_and_reasoning/
     ├── 01_sft_instruction_tuning.ipynb        # Prompt-masked SFT instruction tuning
     └── 02_dpo_and_grpo_reasoning.ipynb        # Direct Preference Optimization (DPO) & GRPO reasoning
 ```

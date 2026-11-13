@@ -22,6 +22,13 @@
 
 ---
 
+## 📊 Empirical Inference & Quantization Visual Scorecard
+
+![Phase 5 Inference and Quantization](../../docs/assets/phase5_inference_and_quantization.png)
+*Figure 1: Phase 5 inference qualification on Tesla T4 GPU: 3.85x generation throughput acceleration with preallocated contiguous StaticKVCache (top-left), 9.4 ms TTFT and 8.11 ms ITL decode latency (top-right), exact 3.0x GQA KV-cache memory bandwidth savings across sequence length (bottom-left), and 24.4% model weight footprint reduction under INT8 quantization (bottom-right).*
+
+---
+
 ## 📊 Empirical Inference Acceleration Scorecard (Tesla T4 GPU)
 
 Benchmarked in Google Colab environment (`notebooks/phase5_inference_engine/01_kv_cache_and_quantization.ipynb`) with 64 generated tokens on the trained Phase 4 Modern Dense checkpoint:

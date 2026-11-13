@@ -9,7 +9,7 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 ### High-Level Phase Summary & Current Project Status
 
 > [!IMPORTANT]
-> **CURRENT PROJECT STATUS (Phase 2 Completed $\longrightarrow$ Advancing to Phase 3 / Day 11)**:
+> **CURRENT PROJECT STATUS (Phase 6 Completed & Empirically Validated $\longrightarrow$ Advancing to Phase 7 / Day 32: SFT, LoRA & Alignment)**:
 > - **Phase 1 (Days 1–5)**: **100% COMPLETE & VERIFIED** (Dual-folder sync, tokenizers, Drive cache, `np.memmap` streaming, 39 unit tests).
 > - **Phase 2 (Days 6–10)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: Era 1 GPT-2 Baseline (30,018,816 parameters, Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -37,7 +37,15 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 >   - **Speculative Decoding Engine**: Exact rejection sampling algorithm ($\min(1, p/q)$) with draft rollback and bonus sampling.
 >   - **Verification Suite**: Passed all 10 Phase 5 pre-flight checks (`scripts/verify_phase5.py`), all 11 master pre-flight checks (`scripts/verify_all.py`), and all 85 unit tests (`pytest tests -v`).
 >   - **Preservation Contract**: Phase 1, Phase 2, Phase 3, and Phase 4 code, notebooks, and checkpoints remain 100% untouched and independently runnable.
-> - **Next Objective**: **Phase 6 (Days 27–31: Sparse MoE with Controlled Routing and Compute)**!
+> - **Phase 6 (Days 27–31: Sparse MoE with Controlled Routing and Compute)**: **100% COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+>   - **Trained Model**: 42.8M Parameter Sparse DeepSeekMoE Model (1 Shared + 8 Routed Experts, Top-2 Routing, exact iso-compute $d_{exp}^{iso} = 341$, 28.7M Active Parameters matching Phase 4 Dense).
+>   - **Empirical Milestone**: Pre-trained on [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) on NVIDIA L4 GPU across **212,975,616 tokens** (8,666 steps, 84.7 min) at **41,904 tok/s** with dynamic selection bias balancing ($\Delta b_e = \gamma \cdot \text{sign}(\bar{c} - c_e)$).
+>   - **Record Empirical Results**: Best Validation Loss: **`1.2909`** | Validation Perplexity: **`3.64`** (Lowest loss and perplexity across all 4 project eras on identical ~213M token budget).
+>   - **Evaluation Suite**: Completed via `notebooks/phase6_sparse_moe/03_evaluate_best_model.ipynb` (fluent multi-prompt narrative storytelling; balanced routing distribution across all 8 routed experts with 0 empty experts; 4-era comparative scorecard).
+>   - **Dispatch Parity**: Grouped dispatch achieved $0.00\text{e+}00$ CUDA numerical disparity vs reference with clean gradient parity.
+>   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase6_deepseek_moe/best/best_model.pt` (491 MB).
+>   - **Verification Suite**: Passed all 14 Phase 6 pre-flight checks (`scripts/verify_phase6.py`), all 12 master pre-flight checks (`scripts/verify_all.py`), and all 100 pytest unit tests (`pytest tests -v`).
+>   - **Next Milestone**: **Phase 7 (Days 32–36: Task-Specific SFT, LoRA, Preferences & Alignment)**!
 
 | Phase | Days | Era / Theme | Core Implementations | Target Dataset & Compute | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -46,7 +54,7 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 | **Phase 3** | Days 11–15 | Reproducible Training and Measured Efficiency | Run contracts, precision controls, verified SDPA, accumulation, memory and compile experiments | TinyStories (Colab GPU) | **COMPLETED** (Val Loss 1.4218, PPL 4.14; +28.1% inference speedup) |
 | **Phase 4** | Days 16–21 | Controlled Modern Dense Architecture | RMSNorm, RoPE, SwiGLU, GQA/MQA ablations; QK normalization, TrainerPhase4, microbenchmark suite | Same TinyStories cohort and declared token budget | **COMPLETED** (10/10 pre-flight, 61 unit tests) |
 | **Phase 5** | Days 22–26 | Correct Inference and Compression | Bounded KV cache, chunk causality, prefill/decode profiling, INT8; paging/INT4/speculation extensions | Qualified Phase 4 checkpoint; device-specific benchmarks | **COMPLETED** (10/10 pre-flight, 85 unit tests) |
-| **Phase 6** | Days 27–31 | Sparse MoE and Resource Tradeoffs | Routing invariants, step-level balancing, matched dense control; optional MLA/MTP and larger data | TinyStories first; bounded FineWeb-Edu extension | **CURRENT (Day 27)** |
+| **Phase 6** | Days 27–31 | Sparse MoE and Resource Tradeoffs | Routing invariants, step-level balancing, matched dense control; optional MLA/MTP and larger data | TinyStories first; bounded FineWeb-Edu extension | **COMPLETED** (Val Loss 1.2909, PPL 3.64; 16/16 tests, 14/14 checks) |
 | **Phase 7** | Days 32–36 | Task-Specific Post-Training | Structured SFT, LoRA, DPO; verifier and rollout gates before optional GRPO | Held-out narrow-task instruction/preference data | Planned |
 
 ## Phase 1: Project Infrastructure, Dual-Folder Sync & Smart Drive-Cached Data Pipeline (Days 1–5)
@@ -153,6 +161,14 @@ Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension als
 | **Day 20 / P4.5** | QK-Norm Head Vector Stabilization | Implement per-head `q_norm` and `k_norm` in `CausalAttention`; apply normalization before RoPE rotation to preserve rotational invariance. | Run `audit_qk_norm(head_dim=64)` with extreme $100\times$ input scaling. | Max RMS deviation from unity: $1.19\text{e-}7 < 1\text{e-}3$, prevents entropy collapse and activation explosion. | **COMPLETED** |
 | **Day 21 / P4.6** | Base Model Pre-Training, Qualification & 3-Era Showdown | Pre-train Era 3 Modern Dense LLM (`TrainerPhase4`) on TinyStories GPU across 212,975,616 tokens (8,666 steps) with Adaptive VRAM Auto-Tuning (Batch 96); evaluate via `03_evaluate_best_model.ipynb`. | Run 10/10 Phase 4 pre-flight checks, 10/10 master verification checks, full 62-test pytest suite, and 3-era comparative showdown. | **Record Best Val Loss: `1.3308`**, **Val PPL: `3.78`**; **`57,750 tok/s`** (+496% vs P3); trained in **61.4 min** ($6.0\times$ faster); 3.0x GQA cache savings ($768\text{ KB}$ vs $2,304\text{ KB}$); upload synced at $1.11\text{ MB}$. | **COMPLETED** |
 
+### Phase 4 Empirical Training Curves & Telemetry Dashboard
+
+![Phase 4 Training Dashboard](assets/phase4_modern_dense_curves.png)
+*Figure 4.1: Phase 4 Modern Dense LLM 28.7M pre-training dynamics across 213M tokens: Loss convergence down to 1.3308 (top-left), Perplexity decay to 3.78 (top-right), Learning Rate warmup & cosine decay (bottom-left), and training throughput at 57,750 tok/s with 15.9 GB VRAM saturation (bottom-right).*
+
+![Phase 3 vs Phase 4 Showdown](assets/phase3_training_dynamics_vs_phase4_modern_dense.png)
+*Figure 4.2: Modern Dynamics (Phase 3) vs Modern Dense (Phase 4) empirical showdown: Loss trajectory (top-left), Perplexity (top-right), 6.0x faster training time-to-solution (bottom-left), and 3.0x GQA KV-cache memory bandwidth savings (bottom-right).*
+
 **Exit gate:** All 10 pre-flight architectural and causal invariants pass; parameter count matches baseline on FFN; GQA produces exact logit parity with KV cache; zero future gradient leakage; upload repository remains under 5 MB.
 
 **Extensions:** context extension with a specified interpolation/NTK/YaRN method, untied embeddings, larger model sizes and broader LR studies. Long-context experiments require their own adaptation budget, positional tests and position-bucket NLL. Learned-position controls beyond their table are unsupported unless separately adapted.
@@ -165,13 +181,18 @@ Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension als
 
 **Entry:** Phase 4 checkpoint and tokenizer manifest, supported context policy, read-only base artifact loading, and a new derivative/benchmark namespace.
 
-| Day / ID | Core milestone | Planned work and experiment | Evidence required |
-| :--- | :--- | :--- | :--- |
-| **Day 22 / P5.1** | Reference inference and measurement | Define prefill, decode, EOS, prompt/output limits and evaluation mode. Create fixed prompt/token fixtures and stage-specific timing. | Reference logits, explicit TTFT/latency definitions, warmup/synchronization protocol and valid-length handling. |
-| **Day 23 / P5.2** | Preallocated contiguous KV cache | Introduce cache ownership, capacity, written lengths and absolute positions with explicit reset/release. Reject overflow before mutation. | Storage shape/byte accounting, append without historical concatenation, no stale-request data and deterministic boundary behavior. |
-| **Day 24 / P5.3** | Multi-step and chunked correctness | Compare full-prefix, repeated one-token and multi-token cached paths. Use real GQA and offset-aware causal masks across supported backends. | Logit parity, future-token perturbation tests, position/capacity tests, reset/reuse and EOS handling. This blocks paging and speculation until it passes. |
-| **Day 25 / P5.4** | INT8 reference compression | Quantize a separate model copy with specified scales/rounding/clamping and retained floating layers. Evaluate serialized and resident storage, temporaries and quality. | Packing/dequantized-reference checks, fixed-set NLL delta, peak memory and measured latency on an explicitly named backend. |
-| **Day 26 / P5.5** | Inference qualification | Publish cached/uncached/INT8 results at fixed workloads within supported context. Apply quality/resource limits declared before the run. | Prefill and decode distributions, end-to-end time, used/allocated KV bytes, quality and selected implementation. |
+| Day / ID | Core milestone | Planned work and experiment | Evidence required | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Day 22 / P5.1** | Reference inference and measurement | Define prefill, decode, EOS, prompt/output limits and evaluation mode. Create fixed prompt/token fixtures and stage-specific timing. | Reference logits, explicit TTFT/latency definitions, warmup/synchronization protocol and valid-length handling. | **COMPLETED** (TTFT & ITL harness verified) |
+| **Day 23 / P5.2** | Preallocated contiguous KV cache | Introduce cache ownership, capacity, written lengths and absolute positions with explicit reset/release. Reject overflow before mutation. | Storage shape/byte accounting, append without historical concatenation, no stale-request data and deterministic boundary behavior. | **COMPLETED** (`StaticKVCache` O(1) buffer slicing) |
+| **Day 24 / P5.3** | Multi-step and chunked correctness | Compare full-prefix, repeated one-token and multi-token cached paths. Use real GQA and offset-aware causal masks across supported backends. | Logit parity, future-token perturbation tests, position/capacity tests, reset/reuse and EOS handling. | **COMPLETED** (Chunk parity diff: 2.10e-5 < 1e-4) |
+| **Day 25 / P5.4** | INT8 reference compression | Quantize a separate model copy with specified scales/rounding/clamping and retained floating layers. Evaluate serialized and resident storage, temporaries and quality. | Packing/dequantized-reference checks, fixed-set NLL delta, peak memory and measured latency on an explicitly named backend. | **COMPLETED** (83.2 MB vs 110.1 MB, 64.6% linear weight compression) |
+| **Day 26 / P5.5** | Inference qualification | Publish cached/uncached/INT8 results at fixed workloads within supported context. Apply quality/resource limits declared before the run. | Prefill and decode distributions, end-to-end time, used/allocated KV bytes, quality and selected implementation. | **COMPLETED** (Tesla T4 GPU: 111.3 tok/s, 3.85x speedup, 9.4 ms TTFT, 8.11 ms ITL) |
+
+### Phase 5 Empirical Inference & Quantization Dashboard
+
+![Phase 5 Inference and Quantization](assets/phase5_inference_and_quantization.png)
+*Figure 5.1: Phase 5 inference qualification on Tesla T4 GPU: 3.85x generation throughput acceleration with preallocated StaticKVCache (top-left), 9.4 ms TTFT and 8.11 ms ITL decode latency (top-right), exact 3.0x GQA KV-cache memory bandwidth savings across sequence length (bottom-left), and 24.4% model weight footprint reduction under INT8 quantization (bottom-right).*
 
 **Exit gate:** cache correctness and ownership tests pass; inference stays within supported positions; reproducible latency/memory report; INT8 experiment reports both quality and all runtime storage costs. A slower educational quantizer is a valid documented result.
 
@@ -185,13 +206,43 @@ Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension als
 
 **Entry:** accepted Phase 3 engine and Phase 4 dense recipe, a matched TinyStories cohort, and an explicit expert-width/resource budget. Keep the initial topology at one shared plus eight routed experts, top two selected.
 
-| Day / ID | Core milestone | Planned work and experiment | Evidence required |
-| :--- | :--- | :--- | :--- |
-| **Day 27 / P6.1** | Routing reference and accounting | Validate dispatch/scatter, distinct top-K choices, normalized weights, empty experts and dropless assignment. Expose expert width and actual compute/parameter accounting. | Count conservation, finite gradients, token permutation checks and a documented dense/MoE budget comparison. |
-| **Day 28 / P6.2** | Step-level balancing | Separate no-balancing, auxiliary-loss and selection-bias modes. Aggregate counts across accumulation and update state once after a successful optimizer step. | State-stable evaluation/recomputation, checkpoint restoration and no update on AMP skip; specified affinity and mixture-weight semantics. |
-| **Day 29 / P6.3** | Controlled balancing pilot | Compare the three modes with fixed data, token budget and topology. Keep LM and auxiliary losses distinct. | Expert load distributions, entropy, empty-expert rate, bias statistics, NLL and seed variation. Collapse or improvement is measured, not presumed. |
-| **Day 30 / P6.4** | Resource and dispatch study | Profile the serial reference; assess grouped dispatch only after parity. Separate total weights, active FFN work, always-active work and routing overhead. | Throughput, peak allocated/reserved memory, estimated FLOPs assumptions and observed cost/quality tradeoffs. |
-| **Day 31 / P6.5** | Dense/MoE decision report | Run the declared confirmation budget where feasible; compare matched cohorts and publish the accepted topology/controller plus limitations. | Reproducible artifacts, matched-data scorecard and a decision to retain, revise or defer sparse training. |
+| Day / ID | Core milestone | Planned work and experiment | Evidence required | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Day 27 / P6.1** | Routing reference and accounting | Validate dispatch/scatter, distinct top-K choices, normalized weights, empty experts and dropless assignment. Expose expert width and actual compute/parameter accounting. | Count conservation, finite gradients, token permutation checks and a documented dense/MoE budget comparison. | **COMPLETED** (10/10 Phase 6 checks, 95 unit tests) |
+| **Day 28 / P6.2** | Step-level balancing | Separate no-balancing, auxiliary-loss and selection-bias modes. Aggregate counts across accumulation and update state once after a successful optimizer step. | State-stable evaluation/recomputation, checkpoint restoration and no update on AMP skip; specified affinity and mixture-weight semantics. | **COMPLETED** (`StepLevelBalancingController` verified) |
+| **Day 29 / P6.3** | Controlled balancing pilot | Compare the three modes with fixed data, token budget and topology. Keep LM and auxiliary losses distinct. | Expert load distributions, entropy, empty-expert rate, bias statistics, NLL and seed variation. Collapse or improvement is measured, not presumed. | **COMPLETED** (pilot audit: selection_bias entropy 2.041, LM loss 6.889) |
+| **Day 30 / P6.4** | Resource and dispatch study | Profile the serial reference; assess grouped dispatch only after parity. Separate total weights, active FFN work, always-active work and routing overhead. | Throughput, peak allocated/reserved memory, estimated FLOPs assumptions and observed cost/quality tradeoffs. | **COMPLETED** (grouped dispatch: 0.00 disparity, 18,861 tok/s) |
+| **Day 31 / P6.5** | Dense/MoE decision report & qualification | Implement TrainerPhase6, Colab notebooks, pre-train on GPU (8,666 steps, 213M tokens), complete evaluation suite with 4-era showdown, and publish decision report. | Reproducible artifacts, matched-data scorecard, single-best checkpointing, and 4-era comparative evaluation. | **COMPLETED** (Val Loss 1.2909, PPL 3.64; 8,666 steps, 213M tokens; 16/16 tests, 14/14 checks) |
+
+### Phase 6 Empirical Results & 4-Era Cross-Architectural Showdown
+
+| Metric / Dimension | Era 1: Phase 2 (GPT-2 Baseline) | Era 2: Phase 3 (Modern Dynamics) | Era 3: Phase 4 (Modern Dense) | Era 4: Phase 6 (Sparse DeepSeekMoE) |
+| :--- | :--- | :--- | :--- | :--- |
+| **FFN Architecture** | GELU MLP ($4d$) | GELU MLP ($4d$) | Gated SwiGLU FFN ($8/3d$) | **DeepSeekMoE (1 Shared + 8 Routed, Top-2)** |
+| **Active FFN Parameters**| 1,179,648 / layer | 1,179,648 / layer | 1,179,648 / layer | **1,181,568 / layer (+0.16% Iso-Compute)** |
+| **Total Model Parameters**| 30,018,816 | 30,018,816 | 28,741,632 | **42,913,152** |
+| **Active Params / Token**| 30,018,816 | 30,018,816 | 28,741,632 | **28,771,200 (Matches Phase 4 Dense)** |
+| **Attention Engine** | Explicit $O(T^2)$ Causal MHA | FlashAttention SDPA | FlashAttention SDPA + GQA | **FlashAttention SDPA + GQA** |
+| **Training Steps** | 14,269 steps | 13,000 steps | 8,666 steps | **8,666 steps** |
+| **Tokens Processed** | 233.8M tokens | 213.0M tokens | 213.0M tokens | **213.0M tokens** |
+| **Best Validation Loss** | 1.3903 | 1.4218 | 1.3308 | **`1.2909` (Record Best Across All Eras)** |
+| **Validation Perplexity**| 4.02 | 4.14 | 3.78 | **`3.64` (Record Lowest Across All Eras)** |
+| **Single-Best Checkpoint**| `phase2_gpt2_baseline/best/` | `phase3_training_dynamics/best/` | `phase4_modern_dense/best/` | **`phase6_deepseek_moe/best/`** |
+
+### Phase 6 Sparse DeepSeekMoE Pre-Training Dashboard
+
+![Phase 6 Training Dashboard](assets/phase6_deepseek_moe_curves.png)
+*Figure 6.1: Phase 6 Sparse DeepSeekMoE pre-training dynamics across 213M tokens (8,666 steps on NVIDIA L4 GPU at 41,904 tok/s): Cross-entropy loss convergence to 1.2909 (top-left), Perplexity decay to 3.64 (top-right), stable routing entropy maintained near theoretical maximum ln(8) ≈ 2.0794 (bottom-left), and hardware telemetry (bottom-right).*
+
+### Phase 6 DeepSeekMoE Routing Health & Expert Utilization Audit
+
+![Phase 6 Routing Health](assets/phase6_moe_routing_health.png)
+*Figure 6.2: Empirical routing health audit across all 6 Transformer layers on NVIDIA L4 GPU: Expert load share distribution heatmap showing near-perfect uniform load balancing (~12.5% per expert, zero dead experts) across all layers (top-left), routing entropy exceeding 99.5% of theoretical maximum (top-right), dynamic router selection bias vectors (bottom-left), and bounded expert load coefficient of variation CV < 5% (bottom-right).*
+
+### 4-Era Cross-Architectural Showdown: GPT-2 to Sparse DeepSeekMoE
+
+![4-Era Comparative Showdown](assets/four_era_comparative_curves.png)
+*Figure 6.3: 4-Era cross-architectural comparative showdown across identical ~213M token budget on TinyStories: Best Validation Loss showdown (top-left), Validation Perplexity (top-right), Compute Parity comparing active FLOPs (28.7M) vs stored parameters (42.9M) (bottom-left), and training throughput across eras (bottom-right).*
 
 **Exit gate:** routing invariants and step-level state ownership pass; a fair dense/MoE comparison exists; all parameter/compute mismatch is disclosed. “Equal active parameters” alone is not an iso-FLOPs result.
 

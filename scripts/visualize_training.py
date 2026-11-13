@@ -251,12 +251,21 @@ def auto_discover_and_visualize(phase_tag: str, output_dir: Path):
     """Auto-locates logs or notebooks for the given phase and generates visualizations."""
     output_dir.mkdir(parents=True, exist_ok=True)
     
+    nb_aliases = {
+        "phase6_deepseek_moe": "phase6_sparse_moe",
+    }
+    alias = nb_aliases.get(phase_tag, phase_tag)
+
     # Check potential notebook locations
     candidates = [
         Path(f"notebooks/{phase_tag}/01_fresh_training.ipynb"),
         Path(f"../gpt-from-scratch-upload/notebooks/{phase_tag}/01_fresh_training.ipynb"),
+        Path(f"notebooks/{alias}/01_fresh_training.ipynb"),
+        Path(f"../gpt-from-scratch-upload/notebooks/{alias}/01_fresh_training.ipynb"),
         Path(f"notebooks/{phase_tag}/02_resume_training.ipynb"),
         Path(f"../gpt-from-scratch-upload/notebooks/{phase_tag}/02_resume_training.ipynb"),
+        Path(f"notebooks/{alias}/02_resume_training.ipynb"),
+        Path(f"../gpt-from-scratch-upload/notebooks/{alias}/02_resume_training.ipynb"),
     ]
 
     target_nb = None
@@ -521,6 +530,141 @@ def plot_three_era_showdown(
     print(f"[OK] Saved 3-Era comparative showdown plot to: {output_png}")
 
 
+def plot_four_era_showdown(
+    phase_a: str,
+    phase_b: str,
+    phase_c: str,
+    phase_d: str,
+    output_png: Path,
+):
+    """
+    Renders a publication-grade 4-panel showdown across the 4 historical eras:
+    Era 1 (GPT-2 Baseline), Era 2 (Modern Dynamics), Era 3 (Modern Dense), Era 4 (Sparse DeepSeekMoE).
+    """
+    import csv
+
+    csv_paths = {
+        phase_a: Path(f"logs/observations/{phase_a}_steps.csv"),
+        phase_b: Path(f"logs/observations/{phase_b}_steps.csv"),
+        phase_c: Path(f"logs/observations/{phase_c}_steps.csv"),
+        phase_d: Path(f"logs/observations/{phase_d}_steps.csv"),
+    }
+
+    data = {}
+    tokens_per_step = {
+        phase_a: 16384,
+        phase_b: 16384,
+        phase_c: 24576,
+        phase_d: 24576,
+    }
+
+    labels = {
+        phase_a: "Era 1: Phase 2 (GPT-2 Baseline)",
+        phase_b: "Era 2: Phase 3 (FlashAttn + BF16)",
+        phase_c: "Era 3: Phase 4 (Modern Dense)",
+        phase_d: "Era 4: Phase 6 (Sparse DeepSeekMoE)",
+    }
+    colors = {
+        phase_a: "#1565C0",  # Blue
+        phase_b: "#2E7D32",  # Green
+        phase_c: "#8E24AA",  # Purple
+        phase_d: "#D81B60",  # Deep Rose
+    }
+
+    for tag, p in csv_paths.items():
+        if not p.exists():
+            print(f"[WARN] Step CSV missing for {tag}: {p}")
+            return
+        steps, train_loss, val_steps, val_loss, val_ppl, speed = [], [], [], [], [], []
+        with open(p, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for r in reader:
+                s = int(r["step"])
+                steps.append(s)
+                train_loss.append(float(r["train_loss"]))
+                if r.get("val_loss"):
+                    val_steps.append(s)
+                    val_loss.append(float(r["val_loss"]))
+                    val_ppl.append(float(r["val_ppl"]))
+                speed.append(float(r.get("speed_tok_s", 0.0)))
+        data[tag] = {
+            "steps": steps, "train_loss": train_loss,
+            "val_steps": val_steps, "val_loss": val_loss, "val_ppl": val_ppl,
+            "speed": speed,
+            "tok_m": [s * tokens_per_step[tag] / 1e6 for s in steps],
+            "val_tok_m": [s * tokens_per_step[tag] / 1e6 for s in val_steps],
+        }
+
+    plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.available else "default")
+    fig, axs = plt.subplots(2, 2, figsize=(16, 11), dpi=300)
+    fig.suptitle(
+        "4-Era Frontier LLM Showdown: Era 1 vs. Era 2 vs. Era 3 vs. Era 4 (Sparse DeepSeekMoE)\n"
+        "Direct Iso-Token Comparison on TinyStories Pre-Training (213M Token Budget)",
+        fontsize=14, fontweight="bold", y=0.98,
+    )
+
+    # Panel 1: Validation Loss vs Steps
+    ax = axs[0, 0]
+    for tag in [phase_a, phase_b, phase_c, phase_d]:
+        d = data[tag]
+        if d["val_steps"]:
+            best_idx = np.argmin(d["val_loss"])
+            best_s = d["val_steps"][best_idx]
+            best_l = d["val_loss"][best_idx]
+            ax.plot(d["val_steps"], d["val_loss"], color=colors[tag], marker="o", linewidth=2.0, label=f"{labels[tag]} (Best: {best_l:.4f})")
+            ax.scatter([best_s], [best_l], color=colors[tag], s=100, edgecolors="black", zorder=5)
+    ax.set_title("Validation Loss Convergence (Step Domain)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Optimization Steps", fontsize=10)
+    ax.set_ylabel("Cross-Entropy Loss", fontsize=10)
+    ax.legend(loc="upper right", frameon=True, fontsize=8)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 2: Validation Perplexity Decay
+    ax = axs[0, 1]
+    for tag in [phase_a, phase_b, phase_c, phase_d]:
+        d = data[tag]
+        if d["val_steps"]:
+            best_idx = np.argmin(d["val_ppl"])
+            best_p = d["val_ppl"][best_idx]
+            ax.plot(d["val_steps"], d["val_ppl"], color=colors[tag], marker="s", linewidth=2.0, label=f"{labels[tag]} (Best: {best_p:.2f})")
+    ax.set_title("Validation Perplexity Decay: exp(Loss)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Optimization Steps", fontsize=10)
+    ax.set_ylabel("Perplexity (PPL)", fontsize=10)
+    ax.legend(loc="upper right", frameon=True, fontsize=8)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 3: Training Throughput
+    ax = axs[1, 0]
+    for tag in [phase_a, phase_b, phase_c, phase_d]:
+        d = data[tag]
+        avg_speed = np.mean(d["speed"][-5:]) if len(d["speed"]) >= 5 else np.mean(d["speed"])
+        ax.plot(d["steps"], d["speed"], color=colors[tag], linewidth=1.8, label=f"{labels[tag]} (~{avg_speed:,.0f} tok/s)")
+    ax.set_title("Training Throughput (tokens / second)", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Steps", fontsize=10)
+    ax.set_ylabel("Throughput (tok/s)", fontsize=10)
+    ax.legend(loc="center right", frameon=True, fontsize=8)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    # Panel 4: Iso-Token Comparison (Loss vs. Cumulative Tokens Processed)
+    ax = axs[1, 1]
+    for tag in [phase_a, phase_b, phase_c, phase_d]:
+        d = data[tag]
+        ax.plot(d["tok_m"], d["train_loss"], color=colors[tag], alpha=0.25)
+        if d["val_tok_m"]:
+            ax.plot(d["val_tok_m"], d["val_loss"], color=colors[tag], marker="D", linewidth=2.0, label=f"{labels[tag]}")
+    ax.set_title("Iso-Token Learning Efficiency: Loss vs. Tokens Processed", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Cumulative Tokens Processed (Millions)", fontsize=10)
+    ax.set_ylabel("Validation Loss", fontsize=10)
+    ax.legend(loc="upper right", frameon=True, fontsize=8)
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    plt.tight_layout(rect=[0, 0.03, 1, 0.95])
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(output_png, bbox_inches="tight")
+    plt.close()
+    print(f"[OK] Saved 4-Era comparative showdown plot to: {output_png}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Universal GPT Training Visualizer")
     parser.add_argument("--phase", type=str, default="phase2_gpt2_baseline", help="Phase tag to visualize")
@@ -551,6 +695,7 @@ def main():
         p2_csv = Path("logs/observations/phase2_gpt2_baseline_steps.csv")
         p3_csv = Path("logs/observations/phase3_training_dynamics_steps.csv")
         p4_csv = Path("logs/observations/phase4_modern_dense_steps.csv")
+        p6_csv = Path("logs/observations/phase6_deepseek_moe_steps.csv")
 
         if p2_csv.exists() and p3_csv.exists():
             plot_comparative_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", out_dir / "phase2_vs_phase3_comparative.png")
@@ -559,6 +704,8 @@ def main():
         if p2_csv.exists() and p3_csv.exists() and p4_csv.exists():
             plot_three_era_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", "phase4_modern_dense", out_dir / "three_era_comparative_curves.png")
             plot_three_era_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", "phase4_modern_dense", out_dir / "phase2_vs_phase3_vs_phase4_comparative.png")
+        if p2_csv.exists() and p3_csv.exists() and p4_csv.exists() and p6_csv.exists():
+            plot_four_era_showdown("phase2_gpt2_baseline", "phase3_training_dynamics", "phase4_modern_dense", "phase6_deepseek_moe", out_dir / "four_era_comparative_curves.png")
     else:
         auto_discover_and_visualize(args.phase, out_dir)
 

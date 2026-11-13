@@ -12,28 +12,28 @@ flowchart TD
         P1["phase1_foundation<br>• Verify Drive mount & cache<br>• Char & BPE tokenizers<br>• Memmap batching"]
     end
 
-    subgraph Era1 ["Phase 2: Era 1 Baseline (CURRENT STARTING POINT)"]
+    subgraph Era1 ["Phase 2: Era 1 Baseline [COMPLETED]"]
         P2["phase2_gpt2_baseline<br>• Train 30M GPT-2 baseline from scratch<br>• Pre-LN LayerNorm & Learned Pos<br>• Produces: checkpoints/phase2_gpt2_baseline/"]
     end
 
-    subgraph Era2 ["Phase 3: Scaling & Efficiency"]
+    subgraph Era2 ["Phase 3: Scaling & Efficiency [COMPLETED]"]
         P3["phase3_training_dynamics<br>• FlashAttention / SDPA<br>• Mixed Precision BF16/FP16<br>• Speedup comparison vs. Phase 2"]
     end
 
-    subgraph Era3 ["Phase 4: Modern Dense LLM Backbone"]
+    subgraph Era3 ["Phase 4: Modern Dense LLM Backbone [COMPLETED]"]
         P4["phase4_modern_dense<br>• RMSNorm + RoPE + SwiGLU + GQA<br>• Pre-trains Modern Dense Foundation Model<br>• Produces: checkpoints/phase4_modern_dense/"]
     end
 
-    subgraph Serving ["Phase 5: High-Speed Inference Engine"]
+    subgraph Serving ["Phase 5: High-Speed Inference Engine [COMPLETED]"]
         P5["phase5_inference_engine<br>• <b>DEPENDENCY: Requires Phase 4 (or Phase 2) Checkpoint</b><br>• KV Cache vs. Naive TTFT/ITL profiling<br>• INT8/INT4 Post-Training Quantization"]
     end
 
-    subgraph Era4 ["Phase 6: Sparse MoE & Latent Attention"]
-        P6["phase6_sparse_moe<br>• DeepSeekMoE (Shared + 8 Routed Experts)<br>• Dynamic Aux-Loss-Free Router Bias<br>• Iso-FLOPs showdown vs. Phase 4"]
+    subgraph Era4 ["Phase 6: Sparse MoE & Latent Attention [COMPLETED]"]
+        P6["phase6_sparse_moe<br>• DeepSeekMoE (Shared + 8 Routed Experts)<br>• Dynamic Aux-Loss-Free Router Bias<br>• Record Val Loss 1.2909 (3.64 PPL)"]
     end
 
-    subgraph Alignment ["Phase 7: Alignment & Reasoning"]
-        P7["phase7_alignment_and_reasoning<br>• <b>DEPENDENCY: Requires Phase 4 Base Model</b><br>• Instruction-masked SFT & LoRA<br>• DPO preference tuning & GRPO reasoning"]
+    subgraph Alignment ["Phase 7: Alignment & Reasoning (NEXT MILESTONE)"]
+        P7["phase7_alignment_and_reasoning<br>• <b>DEPENDENCY: Requires Phase 4 (or Phase 6) Base Model</b><br>• Instruction-masked SFT & LoRA<br>• DPO preference tuning & GRPO reasoning"]
     end
 
     P1 --> P2
@@ -55,7 +55,7 @@ flowchart TD
 | **[`phase3_training_dynamics/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase3_training_dynamics)** | **Era 2 Efficiency Upgrades** (FlashAttention SDPA, AMP, Fused AdamW) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Phase 2 for throughput comparison |
 | **[`phase4_modern_dense/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase4_modern_dense)** | **Era 3 Modern Dense LLM** (RMSNorm, RoPE, SwiGLU FFN, GQA, QK-Norm) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Standalone pre-training; produces foundational weights for Phases 5 & 7 |
 | **[`phase5_inference_engine/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase5_inference_engine)** | High-Speed Inference, KV-Cache Profiling & Weight Quantization | `01_kv_cache_and_quantization.ipynb` | **Strict Dependency**: Requires `checkpoints/phase4_modern_dense/best/best_model.pt` (or Phase 2) |
-| **[`phase6_sparse_moe/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase6_sparse_moe)** | **Era 4 DeepSeek-Style MoE** (Shared + Routed SwiGLU Experts, Dynamic Router Bias) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb` | Compares against Phase 4 at iso-FLOPs |
+| **[`phase6_sparse_moe/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase6_sparse_moe)** | **Era 4 DeepSeek-Style MoE** (Shared + Routed SwiGLU Experts, Dynamic Router Bias) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Compares against Phase 4 at iso-FLOPs; achieved record **Val Loss 1.2909 (3.64 PPL)** |
 | **[`phase7_alignment_and_reasoning/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase7_alignment_and_reasoning)** | Post-Training Alignment (SFT, LoRA, DPO, GRPO Reasoning) | `01_sft_instruction_tuning.ipynb`<br>`02_dpo_and_grpo_reasoning.ipynb` | **Strict Dependency**: SFT requires Phase 4 base weights; DPO/GRPO require SFT model |
 | **Root Evaluation** | Cross-Era Comparative Leaderboard | `evaluate_all_models.ipynb` | Scans any saved checkpoints in `checkpoints/` |
 

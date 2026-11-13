@@ -60,64 +60,34 @@ class SparseMoEFFN(nn.Module):
     """
     Era 4 DeepSeekMoE-Style Sparse Mixture-of-Experts.
 
-    Features:
-    - Shared Experts: always-active SwiGLU experts capturing domain-invariant representations
-    - Routed Experts: fine-grained SwiGLU experts selected via Top-K gating
-    - Auxiliary-Loss-Free Dynamic Router Bias: maintains running moving average of expert usage
-      and adjusts router bias b_i without computing auxiliary loss or distorting language
-      modeling task gradients (DeepSeek-V3 style)
+    Backwards-compatible wrapper delegating to DeepSeekMoE with side-effect-free
+    routing and dropless expert dispatch.
     """
 
-    def __init__(self, config: ModelConfig):
+    def __init__(self, config: ModelConfig, hidden_dim: Optional[int] = None):
         super().__init__()
-        self.num_routed = config.num_routed_experts
-        self.top_k = config.num_experts_per_tok
-        self.bias_update_rate = config.router_bias_update_rate
-        expert_hidden = max(64, int(config.n_embd * 1.5))
+        from src.model.moe import DeepSeekMoE
+        self._impl = DeepSeekMoE(config, expert_hidden_dim=hidden_dim)
 
-        self.shared_experts = nn.ModuleList(
-            [SwiGLUFFN(config, hidden_dim=expert_hidden) for _ in range(config.num_shared_experts)]
-        )
-        self.routed_experts = nn.ModuleList(
-            [SwiGLUFFN(config, hidden_dim=expert_hidden) for _ in range(self.num_routed)]
-        )
-        self.router = nn.Linear(config.n_embd, self.num_routed, bias=False)
-        self.register_buffer("expert_bias", torch.zeros(self.num_routed))
+    @property
+    def shared_experts(self) -> nn.ModuleList:
+        return self._impl.shared_experts
+
+    @property
+    def routed_experts(self) -> nn.ModuleList:
+        return self._impl.routed_experts
+
+    @property
+    def router(self) -> nn.Linear:
+        return self._impl.router.router
+
+    @property
+    def expert_bias(self) -> torch.Tensor:
+        return self._impl.expert_bias
+
+    @expert_bias.setter
+    def expert_bias(self, val: torch.Tensor):
+        self._impl.expert_bias = val
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        B, T, C = x.shape
-        x_flat = x.view(-1, C)
-
-        # 1. Compute shared experts output
-        shared_out = sum(exp(x_flat) for exp in self.shared_experts)
-
-        # 2. Router logits and raw probabilities
-        logits = self.router(x_flat)
-        scores = torch.sigmoid(logits)
-
-        # 3. Top-K selection using dynamic non-gradient bias term
-        biased_scores = scores + self.expert_bias.unsqueeze(0)
-        _, topk_idx = torch.topk(biased_scores, k=self.top_k, dim=-1)
-
-        # 4. Gating weights use unbiased scores so gradients are clean
-        topk_weights = torch.gather(scores, dim=-1, index=topk_idx)
-        topk_weights = topk_weights / (topk_weights.sum(dim=-1, keepdim=True) + 1e-6)
-
-        # 5. Online dynamic bias update (auxiliary-loss-free balancing)
-        if self.training and self.bias_update_rate > 0:
-            with torch.no_grad():
-                counts = torch.bincount(topk_idx.view(-1), minlength=self.num_routed).float()
-                avg_count = counts.mean()
-                self.expert_bias += self.bias_update_rate * torch.sign(avg_count - counts)
-
-        # 6. Dispatch and combine routed experts
-        routed_out = torch.zeros_like(x_flat)
-        for k_pos in range(self.top_k):
-            exp_ids = topk_idx[:, k_pos]
-            weights = topk_weights[:, k_pos].unsqueeze(-1)
-            for e_idx, expert in enumerate(self.routed_experts):
-                mask = exp_ids == e_idx
-                if mask.any():
-                    routed_out[mask] += weights[mask] * expert(x_flat[mask])
-
-        return (shared_out + routed_out).view(B, T, C)
+        return self._impl(x, return_routing_info=False)

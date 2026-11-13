@@ -39,6 +39,8 @@ class ModelConfig:
     num_experts_per_tok: int = 2
     num_shared_experts: int = 1
     router_bias_update_rate: float = 1e-3
+    expert_hidden_dim: Optional[int] = None   # None -> defaults to max(64, int(n_embd * 1.5)) or iso-dim
+    moe_scoring_func: str = "softmax"         # "softmax" (standard) or "sigmoid" (scoring ablation)
 
     def __post_init__(self):
         # Default n_kv_head to n_head for standard Multi-Head Attention (MHA)
@@ -133,6 +135,8 @@ def get_era4_moe_config(vocab_size: int = 50304, **kwargs) -> ModelConfig:
         num_experts_per_tok=2,
         num_shared_experts=1,
         router_bias_update_rate=1e-3,
+        expert_hidden_dim=None,
+        moe_scoring_func="softmax",
         use_flash_sdp=True,
         use_qk_norm=True,
         tie_weights=True,

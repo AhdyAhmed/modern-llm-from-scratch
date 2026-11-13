@@ -19,6 +19,17 @@ from src.config import (
 )
 from src.model.attention import CausalAttention, online_softmax_attention
 from src.model.ffn import GELUMLP, SparseMoEFFN, SwiGLUFFN
+from src.model.moe import (
+    DeepSeekMoE,
+    MoEBudgetResult,
+    MoERouter,
+    MoERoutingStats,
+    StepLevelBalancingController,
+    compare_dense_vs_moe_budget,
+    compute_moe_budget,
+    dispatch_and_scatter,
+    grouped_dispatch_and_scatter,
+)
 from src.model.norms import LayerNorm, RMSNorm, build_norm
 from src.model.positional import (
     LearnedPositionalEmbedding,
@@ -50,6 +61,15 @@ __all__ = [
     "GELUMLP",
     "SwiGLUFFN",
     "SparseMoEFFN",
+    "DeepSeekMoE",
+    "MoERouter",
+    "MoERoutingStats",
+    "dispatch_and_scatter",
+    "grouped_dispatch_and_scatter",
+    "StepLevelBalancingController",
+    "compute_moe_budget",
+    "compare_dense_vs_moe_budget",
+    "MoEBudgetResult",
     "GPTBlock",
     "GPTModel",
 ]

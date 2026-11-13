@@ -156,6 +156,30 @@ class GPTModel(nn.Module):
             )
         return logits, loss, new_kv_caches
 
+    def get_moe_layers(self) -> List[Any]:
+        """Returns all DeepSeekMoE layers contained within the model's blocks."""
+        from src.model.moe import DeepSeekMoE
+        moe_layers = []
+        for block in self.blocks:
+            ffn = getattr(block, "ffn", None)
+            if ffn is None:
+                continue
+            if isinstance(ffn, DeepSeekMoE):
+                moe_layers.append(ffn)
+            elif hasattr(ffn, "_impl") and isinstance(ffn._impl, DeepSeekMoE):
+                moe_layers.append(ffn._impl)
+        return moe_layers
+
+    def get_moe_aux_loss(self) -> torch.Tensor:
+        """Computes aggregate auxiliary load-balancing loss across all MoE layers."""
+        layers = self.get_moe_layers()
+        if not layers:
+            return torch.tensor(0.0)
+        aux_losses = [l.last_aux_loss for l in layers if getattr(l, "last_aux_loss", None) is not None]
+        if not aux_losses:
+            return torch.tensor(0.0)
+        return sum(aux_losses)
+
     @torch.no_grad()
     def generate(
         self,

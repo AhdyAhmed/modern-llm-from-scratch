@@ -281,15 +281,39 @@ class SFTDataset(Dataset):
         )
 
 
-def collate_sft_batch(batch: List[Dict[str, torch.Tensor]]) -> Dict[str, torch.Tensor]:
-    """Collates list of individual SFT items into a batched dictionary."""
-    input_ids = torch.stack([item["input_ids"] for item in batch], dim=0)
-    labels = torch.stack([item["labels"] for item in batch], dim=0)
-    attention_mask = torch.stack([item["attention_mask"] for item in batch], dim=0)
+def collate_sft_batch(
+    batch: List[Dict[str, torch.Tensor]],
+    pad_token_id: int = 50256,
+) -> Dict[str, torch.Tensor]:
+    """Collates list of individual SFT items into a batched dictionary, supporting variable lengths."""
+    if not batch:
+        return {
+            "input_ids": torch.empty((0, 0), dtype=torch.long),
+            "labels": torch.empty((0, 0), dtype=torch.long),
+            "attention_mask": torch.empty((0, 0), dtype=torch.long),
+        }
+    max_len = max(item["input_ids"].size(0) for item in batch)
+    input_ids_list = []
+    labels_list = []
+    attention_mask_list = []
+
+    for item in batch:
+        inp = item["input_ids"]
+        lbl = item["labels"]
+        attn = item.get("attention_mask", torch.ones_like(inp))
+        pad_len = max_len - inp.size(0)
+        if pad_len > 0:
+            inp = torch.cat([inp, torch.full((pad_len,), pad_token_id, dtype=torch.long, device=inp.device)])
+            lbl = torch.cat([lbl, torch.full((pad_len,), -100, dtype=torch.long, device=lbl.device)])
+            attn = torch.cat([attn, torch.zeros((pad_len,), dtype=torch.long, device=attn.device)])
+        input_ids_list.append(inp)
+        labels_list.append(lbl)
+        attention_mask_list.append(attn)
+
     return {
-        "input_ids": input_ids,
-        "labels": labels,
-        "attention_mask": attention_mask,
+        "input_ids": torch.stack(input_ids_list, dim=0),
+        "labels": torch.stack(labels_list, dim=0),
+        "attention_mask": torch.stack(attention_mask_list, dim=0),
     }
 
 

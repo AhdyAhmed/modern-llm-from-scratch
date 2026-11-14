@@ -42,6 +42,21 @@ def sync_code_to_upload(local_root: Path, upload_root: Path) -> int:
     upload_root = upload_root.resolve()
     copied_count = 0
 
+    # Prune any excluded directories from upload_root if present
+    for excluded in ANY_LEVEL_EXCLUDED:
+        for p in list(upload_root.rglob(excluded)):
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+
+    # Prune any unallowed files in mirrored code directories of upload_root
+    for p in list(upload_root.rglob("*")):
+        if p.is_file():
+            rel = p.relative_to(upload_root)
+            if rel.parts and rel.parts[0] in TOP_LEVEL_EXCLUDED:
+                continue
+            if p.suffix not in ALLOWED_SUFFIXES and p.name not in ALLOWED_EXACT_NAMES:
+                p.unlink(missing_ok=True)
+
     for src_path in local_root.rglob("*"):
         if src_path.is_dir():
             continue

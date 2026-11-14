@@ -374,6 +374,70 @@ def check_phase7_day34_dpo() -> str:
     )
 
 
+def check_phase7_day35_grpo() -> str:
+    from configs.phase7_day35_grpo import Phase7GRPOConfig
+    from src.alignment.grpo import (
+        compute_group_advantages,
+        compute_token_logps,
+        extract_answer,
+        get_hand_checked_grpo_fixture,
+        grpo_loss,
+        verify_numeric_answer,
+    )
+    from src.data.phase7_day35_grpo_data import check_hf_dataset_downloadable
+    from src.model.phase7_day35_model import build_phase7_grpo_model
+
+    # 1. Step-0 Identical Policy Invariant (L == 0.0 +- 1e-6)
+    fixture = get_hand_checked_grpo_fixture()
+    advantages, _, _, _ = compute_group_advantages(fixture["rewards"])
+    N, S = 8, 16
+    pi_logps = torch.randn(N, S)
+    mask = torch.ones(N, S, dtype=torch.bool)
+    res = grpo_loss(
+        policy_token_logps=pi_logps,
+        old_token_logps=pi_logps.clone(),
+        reference_token_logps=pi_logps.clone(),
+        advantages=advantages.view(-1),
+        completion_mask=mask,
+        clip_eps=0.2,
+        beta=0.04,
+    )
+    diff_step0 = abs(res["loss"].item() - 0.0)
+    assert diff_step0 < 1e-6, f"GRPO Step-0 invariant failed: {res['loss'].item()}"
+
+    # 2. Deterministic answer verifier (strictly safe, no eval)
+    ext = extract_answer("Reasoning... <answer>42.0</answer>")
+    assert verify_numeric_answer(ext, "42"), "Deterministic verifier failed"
+
+    # 3. Reference gradient isolation
+    cfg = get_tiny_test_config(vocab_size=100, n_embd=32, n_head=2, block_size=32)
+    grpo_model = build_phase7_grpo_model(cfg, grpo_config=Phase7GRPOConfig(group_size=2))
+    seqs = torch.randint(0, 100, (2, 8))
+    c_mask = torch.ones(2, 8, dtype=torch.bool)
+    c_mask[:, :4] = False
+    pol_logits = grpo_model(seqs)
+    pol_logps, shift_mask = compute_token_logps(pol_logits, seqs, c_mask)
+    with torch.no_grad():
+        ref_logits = grpo_model.forward_reference(seqs)
+        ref_logps, _ = compute_token_logps(ref_logits, seqs, c_mask)
+    adv = torch.tensor([1.0, -1.0])
+    loss_out = grpo_loss(pol_logps, pol_logps.detach(), ref_logps, adv, shift_mask)
+    loss_out["loss"].backward()
+
+    ref_grads = [p.grad.abs().max().item() for p in grpo_model.reference_model.parameters() if p.grad is not None]
+    max_ref_grad = max(ref_grads) if ref_grads else 0.0
+    assert max_ref_grad == 0.0, f"Gradient leakage to reference policy: {max_ref_grad}"
+
+    # 4. Check dataset availability on Hugging Face
+    hf_stat = check_hf_dataset_downloadable("ChilleD/SVAMP")
+    status_str = f"HTTP {hf_stat['http_code']}" if hf_stat["available"] else "Offline procedural verified"
+
+    return (
+        f"GRPO verified: Step-0 diff: {diff_step0:.2e} < 1e-6, reference grad strictly zero (0.00e+00), "
+        f"deterministic verifier safe, dataset 'ChilleD/SVAMP' ({status_str})"
+    )
+
+
 def main():
     checks: List[Tuple[str, Callable[[], str]]] = [
         ("Causal Mask Gradient Isolation", check_causal_mask_gradient_isolation),
@@ -391,6 +455,7 @@ def main():
         ("Phase 7 Day 32 Structured SFT with Prompt Masking", check_phase7_structured_sft),
         ("Phase 7 Day 33 LoRA Parameter-Efficient Adaptation", check_phase7_day33_lora),
         ("Phase 7 Day 34 Direct Preference Optimization (DPO)", check_phase7_day34_dpo),
+        ("Phase 7 Day 35 Group Relative Policy Optimization (GRPO)", check_phase7_day35_grpo),
     ]
 
     ok = execute_audit_suite(

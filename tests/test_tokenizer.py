@@ -36,3 +36,48 @@ def test_bpe_tokenizer_train_encode_decode(tmp_path: Path):
     bpe.save(save_path)
     loaded_bpe = ByteLevelBPETokenizer.load(save_path)
     assert loaded_bpe.decode(encoded) == sample_text
+
+
+def test_bpe_tokenizer_from_tiktoken():
+    tok = ByteLevelBPETokenizer.from_tiktoken("gpt2")
+    assert tok.vocab_size == 50257
+    assert tok.n_vocab == 50257
+    assert tok.eot_token == 50256
+    assert len(tok) == 50257
+
+    text = "Problem: A store has 24 apples. <|endoftext|>"
+    ids = tok.encode(text)
+    assert isinstance(ids, list)
+    assert len(ids) > 0
+    assert ids[-1] == 50256
+    decoded = tok.decode(ids)
+    assert decoded == text
+
+
+def test_bpe_tokenizer_pickle_safety():
+    import pickle
+    tok = ByteLevelBPETokenizer.from_tiktoken("gpt2")
+    dumped = pickle.dumps(tok)
+    restored = pickle.loads(dumped)
+    assert restored.vocab_size == tok.vocab_size
+    assert restored.encode("math reasoning") == tok.encode("math reasoning")
+
+
+def test_bpe_tokenizer_from_tiktoken_fallback(monkeypatch):
+    import builtins
+    orig_import = builtins.__import__
+
+    def blocked_import(name, *args, **kwargs):
+        if name == "tiktoken":
+            raise ImportError("Mocked missing tiktoken")
+        return orig_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", blocked_import)
+    tok = ByteLevelBPETokenizer.from_tiktoken("gpt2")
+    assert isinstance(tok, ByteLevelBPETokenizer)
+    assert tok.vocab_size >= 256
+    assert tok.n_vocab == tok.vocab_size
+    assert tok.eot_token == 256
+    text = "Hello fallback!"
+    assert tok.decode(tok.encode(text)) == text
+

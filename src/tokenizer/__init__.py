@@ -6,7 +6,7 @@ Exposes:
 - `ByteLevelBPETokenizer`: Pure-Python Byte-Pair Encoding tokenizer
 """
 
-from src.tokenizer.bpe import ByteLevelBPETokenizer
+from src.tokenizer.bpe import ByteLevelBPETokenizer, TiktokenTokenizerWrapper
 from src.tokenizer.char_tokenizer import CharTokenizer
 
-__all__ = ["CharTokenizer", "ByteLevelBPETokenizer"]
+__all__ = ["CharTokenizer", "ByteLevelBPETokenizer", "TiktokenTokenizerWrapper"]

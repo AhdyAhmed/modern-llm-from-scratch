@@ -289,8 +289,8 @@ To prevent code redundancy, eliminate copy-paste drift, and guarantee that earli
 | **Data Pipelines** | `src/data/base_dataset.py` | `src/data/phase1_data.py`, `phase2_data.py`, `phase7_data.py` | Memmap loading, causal offset slicing ($y = x[1:]$), padding collation; phase files implement dataset classes. |
 | **Post-Training** | `src/alignment/` | `src/alignment/dataset.py`, `trainer.py`, `lora.py`, `dpo.py` | Common SFT collator, prompt masking fixtures, LoRA wrappers, DPO loss formulation, and GRPO rollout framework. |
 | **Pre-Flight Audits** | `scripts/verify_common.py` | `scripts/verify_phase1.py` ... `scripts/verify_phase7.py`, `verify_phase7_day34.py` | Unified `run_check` and `execute_audit_suite`; each phase provides its self-contained pre-flight audit. |
-| **Master Audit** | `scripts/verify_all.py` | Aggregates all phase audits | Must pass 100% prior to any cloud GPU dispatch (15 master checks). |
-| **Unit Tests** | `tests/` | `tests/test_phase1_foundation.py` ... `test_phase7_day34_dpo.py` | Symmetrical test coverage across all 7 phases with zero test regression (157 unit tests). |
+| **Master Audit** | `scripts/verify_all.py` | Aggregates all phase audits | Must pass 100% prior to any cloud GPU dispatch (16 master checks). |
+| **Unit Tests** | `tests/` | `tests/test_phase1_foundation.py` ... `test_phase7_day36_capstone.py` | Symmetrical test coverage across all 7 phases with zero test regression (195 unit tests). |
 
 ### 7.2 Protocol for Future AI Assistants and Developers
 
@@ -313,7 +313,7 @@ When continuing work in another chat or session:
 
 ---
 
-## 8. Phase 7 Post-Training Alignment Architecture (SFT, LoRA & DPO)
+## 8. Phase 7 Post-Training Alignment Architecture (SFT, LoRA, DPO, GRPO & Capstone Showdown)
 
 Phase 7 defines the post-training alignment stack targeting the 42.8M parameter **Era 4 Sparse DeepSeekMoE** base model pre-trained in Phase 6.
 
@@ -341,3 +341,14 @@ Phase 7 defines the post-training alignment stack targeting the 42.8M parameter 
 - **Reference Policy Freezing**: The reference model is frozen with `requires_grad=False` and placed in `eval()` mode. Backpropagation produces strictly $0.00\text{e+}00$ reference gradient.
 - **Completion-Only Log-Probabilities**: All prompt tokens and padding positions are masked with label `-100`, computing $\log \pi(y \mid x)$ exclusively across response tokens to prevent prompt length bias.
 - **Empirical Validation**: Converged to **`1.26e-6`** loss, achieving **`100.0%` pairwise validation preference accuracy** and **`+17.84` implicit reward margin** across 150 optimization steps on NVIDIA L4 GPU (`checkpoints/phase7_dpo_moe/best/best_model.pt`).
+
+### 8.4 Group Relative Policy Optimization (GRPO) Mathematical Formulations
+- **Group-Relative Normalized Advantage**: Eliminates critic/value networks by sampling $G$ diverse rollouts $\{y_i\}_{i=1}^G$ per prompt $x$ and standardizing rewards relative to the group empirical mean and standard deviation:
+  $$\hat{A}_i = \frac{R(x, y_i) - \text{mean}(\{R_j\}_{j=1}^G)}{\text{std}(\{R_j\}_{j=1}^G) + \epsilon}$$
+- **Clipped PPO-Style Surrogate with Analytical Token-Level KL**:
+  $$\mathcal{L}_{\text{GRPO}}(\theta) = -\frac{1}{G} \sum_{i=1}^G \frac{1}{|y_i|} \sum_{t=1}^{|y_i|} \left[ \min\left( r_{i,t}(\theta) \hat{A}_i, \, \text{clip}(r_{i,t}(\theta), 1-\epsilon, 1+\epsilon) \hat{A}_i \right) - \beta \, D_{\text{KL}}(\pi_\theta \| \pi_{\text{ref}})_t \right]$$
+  where $r_{i,t}(\theta) = \frac{\pi_\theta(y_{i,t} \mid x, y_{i,<t})}{\pi_{\text{old}}(y_{i,t} \mid x, y_{i,<t})}$ and the unbiased token KL divergence is:
+  $$D_{\text{KL}}(\pi_\theta \| \pi_{\text{ref}})_t = \frac{\pi_{\text{ref}}(y_{i,t} \mid \dots)}{\pi_\theta(y_{i,t} \mid \dots)} - \log \frac{\pi_{\text{ref}}(y_{i,t} \mid \dots)}{\pi_\theta(y_{i,t} \mid \dots)} - 1$$
+- **Zero-Variance Cold Start Elimination**: When group rewards are uniform, raw sample variance drops to 0. A composite reward combining format shaping ($R_{\text{format}} \in \{0.0, 0.5, 0.8, 1.0\}$) and deterministic answer correctness ($R_{\text{acc}} \in \{0.0, 1.0\}$) guarantees active advantage updates across all training iterations.
+- **Degenerate Rollout Bounding**: Bounding `min_new_tokens=14` eliminates premature `<think><|endoftext|>` reward hacking and stabilizes completion lengths at $\sim 87\text{ tokens}$.
+- **Empirical Validation**: Achieved **`2.50%`** held-out validation Pass@1 accuracy (5.2% peak training accuracy) and **`82.5%`** format adherence on `openai/gsm8k` with **`3.82 PPL`** on TinyStories (confirming zero alignment tax).

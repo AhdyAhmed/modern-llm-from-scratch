@@ -385,6 +385,7 @@ def test_step_level_balancing_controller():
     3. Rejects state updates when optimizer skips (optimizer_stepped=False).
     4. Exact state_dict serialization and load_state_dict restoration.
     """
+    torch.manual_seed(42)
     cfg = get_tiny_test_config(n_embd=32, num_routed_experts=4, num_experts_per_tok=2, num_shared_experts=1)
     moe = DeepSeekMoE(cfg, expert_hidden_dim=32)
 

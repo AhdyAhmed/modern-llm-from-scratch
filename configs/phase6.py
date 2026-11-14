@@ -25,7 +25,6 @@ def get_phase6_config(vocab_size: int = 50304, **kwargs) -> ModelConfig:
         num_experts_per_tok=2,
         num_shared_experts=1,
         router_bias_update_rate=1e-3,
-        expert_hidden_dim=None,
         moe_scoring_func="softmax",
         use_flash_sdp=True,
         use_qk_norm=True,

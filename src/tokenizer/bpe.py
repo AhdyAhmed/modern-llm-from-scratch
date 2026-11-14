@@ -12,7 +12,7 @@ Implements:
 import json
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 # Pre-tokenization regex split pattern (standard library re compatible)
 GPT2_SPLIT_PATTERN = re.compile(
@@ -68,6 +68,14 @@ class ByteLevelBPETokenizer:
     @property
     def vocab_size(self) -> int:
         return len(self.vocab) + len(self.special_token_to_id)
+
+    @property
+    def n_vocab(self) -> int:
+        return self.vocab_size
+
+    @property
+    def eot_token(self) -> int:
+        return self.special_token_to_id.get("<|endoftext|>", 256)
 
     def train(self, text: str, target_vocab_size: int, verbose: bool = False):
         """
@@ -184,3 +192,52 @@ class ByteLevelBPETokenizer:
             tok.merges[(int(p0), int(p1))] = int(nid_str)
         tok.vocab = {int(k): bytes.fromhex(v) for k, v in data.get("vocab", {}).items()}
         return tok
+
+    @classmethod
+    def from_tiktoken(cls, encoding_name: str = "gpt2") -> Any:
+        """
+        Factory constructor returning a GPT-2 compatible tokenizer.
+        If tiktoken is installed, wraps tiktoken.get_encoding(encoding_name).
+        If tiktoken is unavailable, returns a fallback ByteLevelBPETokenizer instance.
+        """
+        try:
+            import tiktoken
+            enc = tiktoken.get_encoding(encoding_name)
+            return TiktokenTokenizerWrapper(enc)
+        except ImportError:
+            return cls()
+
+
+class TiktokenTokenizerWrapper:
+    """
+    Adapter wrapping a tiktoken.Encoding instance to guarantee uniform interface parity
+    (encode, decode, vocab_size, n_vocab, eot_token) and safe pickle serialization.
+    """
+
+    def __init__(self, enc: Any):
+        self._enc = enc
+        self.vocab_size: int = getattr(enc, "n_vocab", 50257)
+        self.n_vocab: int = self.vocab_size
+        self.eot_token: int = getattr(enc, "eot_token", 50256)
+
+    def encode(self, text: str, allowed_special: Any = "all") -> List[int]:
+        if allowed_special is None:
+            allowed_special = "all"
+        elif isinstance(allowed_special, (list, tuple)):
+            allowed_special = set(allowed_special)
+        return self._enc.encode(text, allowed_special=allowed_special)
+
+    def decode(self, tokens: List[int]) -> str:
+        return self._enc.decode(tokens)
+
+    def __getattr__(self, name: str) -> Any:
+        if "_enc" not in self.__dict__:
+            raise AttributeError(name)
+        return getattr(self._enc, name)
+
+    def __len__(self) -> int:
+        return self.vocab_size
+
+    def __repr__(self) -> str:
+        return f"TiktokenTokenizerWrapper({self._enc!r})"
+

@@ -5,12 +5,13 @@ Modular aggregation of Phase 7 model extensions distributed by day:
 - Day 32: src/model/phase7_day32_model.py (Phase7SFTModel for full SFT with prompt masking)
 - Day 33: src/model/phase7_day33_model.py (Phase7LoRAModel for LoRA adapters vs full SFT)
 - Day 34: src/model/phase7_day34_model.py (Phase7DPOModel for Direct Preference Optimization)
-- Day 35: (Planned) GRPO reasoning model
+- Day 35: src/model/phase7_day35_model.py (Phase7GRPOModel for Group Relative Policy Optimization)
 """
 
 from src.model.phase7_day32_model import Phase7SFTModel
 from src.model.phase7_day33_model import Phase7LoRAModel, build_phase7_lora_model
 from src.model.phase7_day34_model import Phase7DPOModel, build_phase7_dpo_model
+from src.model.phase7_day35_model import Phase7GRPOModel, build_phase7_grpo_model
 
 __all__ = [
     # Day 32 SFT
@@ -21,4 +22,7 @@ __all__ = [
     # Day 34 DPO
     "Phase7DPOModel",
     "build_phase7_dpo_model",
+    # Day 35 GRPO
+    "Phase7GRPOModel",
+    "build_phase7_grpo_model",
 ]

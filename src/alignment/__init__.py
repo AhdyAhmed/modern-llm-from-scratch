@@ -2,7 +2,8 @@
 Phase 7 Alignment & Post-Training Subsystem (src/alignment)
 
 Exposes structured SFT datasets, assistant prompt loss masking,
-Low-Rank Adaptation (LoRA), and trainer modules.
+Low-Rank Adaptation (LoRA), Direct Preference Optimization (DPO),
+and Group Relative Policy Optimization (GRPO) modules.
 """
 
 from src.alignment.dataset import (
@@ -28,11 +29,23 @@ from src.alignment.lora import (
 from src.alignment.trainer import SFTConfig, SFTTrainer, audit_moe_routing
 from configs.phase7_day33_lora import Phase7LoRAConfig, get_lora_sweep_configs
 from configs.phase7_day34_dpo import Phase7DPOConfig
+from configs.phase7_day35_grpo import Phase7GRPOConfig
 from src.alignment.dpo import (
     DPOExample,
     compute_completion_logps,
     dpo_loss,
     get_hand_checked_dpo_fixture,
+)
+from src.alignment.grpo import (
+    GRPOExample,
+    clean_numeric_string,
+    compute_group_advantages,
+    compute_reward,
+    compute_token_logps,
+    extract_answer,
+    get_hand_checked_grpo_fixture,
+    grpo_loss,
+    verify_numeric_answer,
 )
 
 __all__ = [
@@ -65,4 +78,15 @@ __all__ = [
     "compute_completion_logps",
     "dpo_loss",
     "get_hand_checked_dpo_fixture",
+    # Day 35 GRPO
+    "Phase7GRPOConfig",
+    "GRPOExample",
+    "clean_numeric_string",
+    "extract_answer",
+    "verify_numeric_answer",
+    "compute_reward",
+    "compute_group_advantages",
+    "compute_token_logps",
+    "grpo_loss",
+    "get_hand_checked_grpo_fixture",
 ]

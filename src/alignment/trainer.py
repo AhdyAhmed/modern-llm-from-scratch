@@ -617,6 +617,8 @@ def audit_moe_routing(
                     x = batch["input_ids"].to(device)
                 elif "chosen_input_ids" in batch:
                     x = batch["chosen_input_ids"].to(device)
+                elif "prompt_ids" in batch:
+                    x = batch["prompt_ids"].to(device)
                 else:
                     continue
             elif isinstance(batch, (list, tuple)):

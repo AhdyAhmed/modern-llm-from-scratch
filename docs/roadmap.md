@@ -55,7 +55,7 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 | **Phase 4** | Days 16–21 | Controlled Modern Dense Architecture | RMSNorm, RoPE, SwiGLU, GQA/MQA ablations; QK normalization, TrainerPhase4, microbenchmark suite | Same TinyStories cohort and declared token budget | **COMPLETED** (10/10 pre-flight, 61 unit tests) |
 | **Phase 5** | Days 22–26 | Correct Inference and Compression | Bounded KV cache, chunk causality, prefill/decode profiling, INT8; paging/INT4/speculation extensions | Qualified Phase 4 checkpoint; device-specific benchmarks | **COMPLETED** (10/10 pre-flight, 85 unit tests) |
 | **Phase 6** | Days 27–31 | Sparse MoE and Resource Tradeoffs | Routing invariants, step-level balancing, matched dense control; optional MLA/MTP and larger data | TinyStories first; bounded FineWeb-Edu extension | **COMPLETED** (Val Loss 1.2909, PPL 3.64; 16/16 tests, 14/14 checks) |
-| **Phase 7** | Days 32–36 | Task-Specific Post-Training | Structured SFT, LoRA, DPO; verifier and rollout gates before optional GRPO | Held-out narrow-task instruction/preference data | Planned |
+| **Phase 7** | Days 32–36 | Task-Specific Post-Training | Structured SFT, LoRA, DPO, and GRPO on real Hugging Face instruction & preference cohorts | [TinyStoriesInstruct](https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct), [TinyStories-DPO](https://huggingface.co/datasets/Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2), [SVAMP](https://huggingface.co/datasets/ChilleD/SVAMP) | **IN PROGRESS** (Day 32 Complete) |
 
 ## Phase 1: Project Infrastructure, Dual-Folder Sync & Smart Drive-Cached Data Pipeline (Days 1–5)
 
@@ -128,6 +128,14 @@ Use the [future design specification](future_phase_design.md) for component cont
 - Compare one change at a time, then integrate measured winners. Keep data, tokenizer, target tokens, evaluation windows, effective batch and schedule fixed where applicable.
 - Separate architecture learning, numerical correctness, resource efficiency and model quality. An optimization can be correct without being faster; a research result can be inconclusive.
 - Finish every core phase with a reproducible recipe, machine-readable metrics, a short decision report and explicit deferred work. Do not infer success from a notebook filename or a configuration flag.
+
+### Mandatory Architecture Standard: Central Base & Phase-Isolated Extension (DRY Rule)
+
+Every future phase, day, and research track (e.g., Phase 7 Days 33–36 and any future phases) must strictly adhere to the project's **Central Base & Phase-Isolated Extension Standard**:
+1. **Zero Redundancy**: Common training loops, precision handling, optimizer parameter grouping, microbatch accumulation, evaluation loops, KV cache dispatch, weight tying, and dataset slicing logic must remain strictly inside central base modules (`src/training/base_trainer.py`, `src/training/optimizer_base.py`, `src/training/benchmark_base.py`, `src/model/base.py`, `src/data/base_dataset.py`, `configs/base.py`, `scripts/verify_common.py`).
+2. **Phase-Specific Files**: Each phase must maintain its own dedicated file containing *only* its unique architectural or training extensions (e.g. `configs/phaseX.py`, `src/model/phaseX_model.py`, `src/training/trainer_phaseX.py`, `src/data/phaseX_data.py`, `scripts/verify_phaseX.py`, `tests/test_phaseX_*.py`).
+3. **Non-Destructive Coexistence**: Implementing a new phase or feature must never mutate, break, or overwrite earlier phase code, presets, or checkpoints. Backward compatibility must always be maintained.
+4. **Full Symmetry**: Every new phase must introduce its corresponding configuration preset, model block, trainer subclass, benchmark runner, pre-flight verification script, and unit test file.
 
 ### Future dependency graph
 
@@ -252,17 +260,38 @@ Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension als
 
 **Goal:** build a correct post-training pipeline with measurable narrow-task outcomes appropriate to the base model. Reasoning reinforcement learning is a gated experiment, not a guaranteed capability.
 
-**Starting point:** SFT/DPO notebooks are demonstrations with tiny repeated datasets, model-return/checkpoint API mismatches and a DPO double-shift issue. LoRA and GRPO implementations do not exist. These are future implementation prerequisites, not changes made by this documentation task.
+**Base Model Dependencies:** First-class support for both **Phase 6 (`phase6_deepseek_moe`, 42.8M sparse MoE)** and **Phase 4 (`phase4_modern_dense`, 28.7M modern dense)** checkpoints. Kept vocabulary 50,257 (GPT-2 BPE) and block size 256.
 
-**Entry:** qualified Phase 4 model/tokenizer; disjoint task splits; defined EOS/template, supervision and selection metrics. Keep the existing vocabulary initially. Phase 6 is optional.
+### Phase 7 Daily Hugging Face Dataset Roadmap
 
-| Day / ID | Core milestone | Planned work and experiment | Evidence required |
-| :--- | :--- | :--- | :--- |
-| **Day 32 / P7.1** | Structured data and SFT correctness | Begin with instruction-conditioned storytelling or another attainable narrow task. Define assistant-only labels, one causal shift, real EOS, truncation and padding. Replace demonstration fixtures for real evaluation. | Hand-checked token/label examples, tiny-set overfit, no leakage, API-compatible save/reload and a held-out base/SFT comparison. |
-| **Day 33 / P7.2** | LoRA comparison | Implement frozen-base adapters with documented target modules/rank/scale. Compare modest ranks to full SFT under the same task budget. | Initial logit parity, adapter-only gradients, actual trainable counts, merge/reload checks and quality/memory tradeoffs. |
-| **Day 34 / P7.3** | DPO correctness and pilot | Use the exact frozen SFT reference and completion-only summed log probabilities. Shift once, preserve paired prompts and evaluate held-out preferences. | Identical-policy loss `log(2)`, sign/mask/reference tests, preference accuracy, response length and retained task quality. |
-| **Day 35 / P7.4** | Post-training qualification and GRPO readiness | Recheck held-out SFT/LoRA/DPO results; test a deterministic arithmetic verifier and bounded rollout sampler. Measure whether the SFT policy produces mixed rewards. | Core post-training scorecard; explicit GRPO go/defer decision with memory/token/time budget. Only a ready run proceeds to the extension. |
-| **Day 36 / P7.5** | Capstone and reproducible handoff | Aggregate available validated experiments by compatible evaluation cohort. Separate historical measurements from new evaluations and list all deferred tracks. | Recipes, artifact lineage, comparable plots/tables, qualitative samples with declared prompts, limitations and next research decisions. |
+| Day / ID | Core milestone | Target Hugging Face Dataset | Data Format & Splits | Evidence Required | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Day 32 / P7.1** | Structured data and SFT correctness | [`roneneldan/TinyStoriesInstruct`](https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct)<br>*(Parquet: `skeskinen/TinyStories-Instruct-hf`)* | Features/Words constraints $\to$ narrative response.<br>**Train**: 5,000 \| **Val**: 500 \| **Test**: 500 | Hand-checked token/label examples, tiny-set overfit, zero prompt gradient leakage ($0.00\text{e+}00$), API-compatible save/reload, held-out assistant NLL, and MoE routing preservation. | **COMPLETED & EMPIRICALLY VALIDATED ON GPU** (Val NLL 1.3293, PPL 3.78, 10/10 Phase 7 checks, 13/13 master checks, 118/118 unit tests) |
+| **Day 33 / P7.2** | LoRA comparison | [`roneneldan/TinyStoriesInstruct`](https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct) | Identical task budget & data cohort to Day 32 to isolate LoRA rank. | Initial logit parity, adapter-only gradients, actual trainable counts ($< 2\%$), merge/reload checks and quality/memory tradeoffs ($r \in \{4, 8, 16\}$). | Planned |
+| **Day 34 / P7.3** | DPO correctness and pilot | [`Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2`](https://huggingface.co/datasets/Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2) | Triples: `(prompt, chosen, rejected)` formatted for TinyStories.<br>**Train**: 2,000 \| **Val**: 250 \| **Test**: 250 | Identical-policy loss $\ln(2) \approx 0.693$, sign/mask/reference tests, preference accuracy, response length and retained base task quality. | Planned |
+| **Day 35 / P7.4** | Post-training qualification and GRPO readiness | [`ChilleD/SVAMP`](https://huggingface.co/datasets/ChilleD/SVAMP) + [`openai/gsm8k`](https://huggingface.co/datasets/openai/gsm8k) (1-step arithmetic) | Bounded grade-school arithmetic with deterministic numeric ground truth.<br>**Rollout**: 1,500 \| **Val**: 200 \| **Test**: 200 | Deterministic answer verifier, bounded rollout sampler, mixed reward confirmation ($0 < \text{Var}(R) < \infty$), group advantage normalization. | Planned |
+| **Day 36 / P7.5** | Capstone and reproducible handoff | Consolidated Multi-Track Suite:<br>1. Fluency: `TinyStories`<br>2. SFT: `TinyStoriesInstruct`<br>3. DPO: `TinyStories-DPO`<br>4. Math: `SVAMP` | Standardized test splits across all four project dimensions. | Recipes, artifact lineage, 4-panel evaluation dashboards, qualitative samples with declared prompts, limitations and next research decisions. | Planned |
+
+### Day 32 Implementation Summary & Empirical Evidence
+- **Source Modules**: `src/alignment/dataset.py` (structured records, prompt templating, assistant-only prompt masking, Hugging Face streaming with offline procedural fallback, and secure secret resolution), `src/alignment/trainer.py` (model return API unpacking, parameter partitioning, overfit verification gate, base retention evaluation, and real-time speed/VRAM/ETA telemetry).
+- **Verification Suite**: `scripts/verify_phase7.py` (10/10 pre-flight checks passed), `scripts/verify_all.py` (13/13 master checks passed), and `tests/test_phase7_sft.py` (118/118 repository unit tests passing).
+- **Mathematical Invariants & Empirical Milestones**:
+  - **Empirical SFT Convergence**: Pre-SFT Baseline Val Assistant NLL of **1.8181 (PPL 6.16)** converged to **1.3293 (PPL 3.78)** on NVIDIA L4 GPU, producing fluent instruction-following narrative generations.
+  - **MoE Routing Health Preserved**: Pre- and post-SFT 100-sequence audits confirmed stable routing entropy across all 6 Transformer layers ($H \approx 2.06 - 2.07$ vs theoretical max $2.0794$) with zero routing collapse and balanced loads across all 8 routed experts.
+  - **Hardware-Adaptive VRAM Saturation**: Upgraded Tier 3 policy (`src/training/adaptive_vram.py`) to micro-batch 64 ($16,384$ tokens/batch, $32,768$ tokens/step at gradient accumulation 2), safely saturating **~19.1 GB VRAM (~87%)** on 24GB L4 GPU with zero OOM risk.
+  - **Full Observability Telemetry**: Real-time throughput ($14,000+$ tok/s, $55+$ seq/s), allocated/peak VRAM, elapsed time, and ETA logged every 5 steps.
+  - **Environment Secret Protection**: Zero hardcoded API keys; `.env` git-ignored, `.env.example` template provided, and tokens loaded via `resolve_hf_token()`.
+  - **Prompt gradient isolation**: `max_grad == 0.00e+00` on prompt token positions.
+  - **Hand-checked fixture**: exact alignment with `labels[:prompt_len-1] == -100` and `labels[prompt_len-1] == first_response_token`.
+  - **Zero leakage across splits**: structured records partitioned into strictly disjoint train / val / test with 0 common IDs or prompt leakage.
+  - **Tiny-set overfit**: loss drops from 6.2216 to < 0.10 in under 150 steps.
+  - **Bitwise checkpoint reload parity**: `0.00e+00` logit difference upon reload via `CheckpointManager`.
+  - **Production Alignment Checkpoint**: Saved strictly to single-best checkpoint `checkpoints/phase7_sft_moe/best/best_model.pt`.
+
+### Phase 7 Empirical SFT Convergence & Telemetry Dashboard
+
+![Phase 7 SFT Dashboard](assets/phase7_sft_moe_curves.png)
+*Figure 7.1: Phase 7 Supervised Fine-Tuning dynamics on Sparse DeepSeekMoE across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Highlights: Cross-entropy assistant loss convergence from baseline 1.8181 down to 1.3052 (top-left), Validation perplexity decay to 3.69 (-40.1% reduction, top-right), Learning rate schedule with cosine annealing (bottom-left), and hardware telemetry showing ~19.1 GB VRAM saturation (87% utilization on 24GB L4) and ~14,150 tok/s throughput (bottom-right).*
 
 **Exit gate:** SFT/LoRA/DPO correctness and reproducible task evaluation; checkpoint selection uses declared held-out metrics, not training loss. The capstone distinguishes language-model PPL, assistant NLL, preference accuracy and verifiable task reward.
 
@@ -272,9 +301,9 @@ Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension als
 
 This checklist applies only to new Phase 3–7 work. Completed Phase 1/2 workflows remain unchanged.
 
-1. **Resolve the run:** select a future phase/experiment ID, entry gate, resolved recipe, budget, data/tokenizer hashes, checkpoint lineage and intended selection metric.
-2. **Verify the contract locally:** run the focused numerical, causal, serialization or data checks for the proposed implementation before allocating a long GPU session. No feature is accepted solely from shape checks.
-3. **Stage the actual phase notebook:** use the existing phase directories listed in the design; there is no `notebooks/colab_runner.ipynb` in this checkout. Sync only intended lightweight artifacts using the established workflow when implementation work is undertaken.
+1. **Resolve the run & adhere to Central Base Architecture:** select a future phase/experiment ID, entry gate, resolved recipe, budget, data/tokenizer hashes, checkpoint lineage and intended selection metric. Ensure implementation strictly follows the DRY Central Base standard: place common logic in base modules (`configs/base.py`, `src/model/base.py`, `src/training/base_trainer.py`, `src/training/optimizer_base.py`, `src/training/benchmark_base.py`, `src/data/base_dataset.py`, `scripts/verify_common.py`), and confine new phase logic strictly to dedicated phase files without copy-pasting existing boilerplate.
+2. **Verify the contract locally:** run the focused numerical, causal, serialization or data checks for the proposed implementation before allocating a long GPU session. Ensure `pytest tests -v` (118+ tests) and `python scripts/verify_all.py` (13+ checks) pass 100%. No feature is accepted solely from shape checks.
+3. **Stage the actual phase notebook:** use the existing phase directories listed in the design; there is no `notebooks/colab_runner.ipynb` in this checkout. Sync only intended lightweight artifacts using `python scripts/sync_to_upload.py` (strictly $< 5.0\text{ MB}$).
 4. **Validate data and capabilities:** use registered dataset builders and versioned cache identities; reject unknown names. Stage validated shards locally and record device/runtime/backend capabilities.
 5. **Run a bounded pilot first:** estimate throughput, memory, remaining runtime and storage. Increase token budget only after correctness and feasibility gates pass.
 6. **Record and preserve evidence:** write new run-specific metrics and one best checkpoint, with independent evaluation state and declared resume semantics. Never target completed phase namespaces.

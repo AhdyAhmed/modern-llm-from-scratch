@@ -39,7 +39,18 @@ from src.model.positional import (
     precompute_rope_cos_sin,
     rotate_half,
 )
-from src.model.transformer import GPTBlock, GPTModel
+from src.model.transformer import (
+    BaseGPTModel,
+    BaseTransformerBlock,
+    GPTBlock,
+    GPTModel,
+    Phase2GPTModel,
+    Phase3GPTModel,
+    Phase4GPTModel,
+    Phase5InferenceModel,
+    Phase6MoEModel,
+    Phase7SFTModel,
+)
 
 __all__ = [
     "ModelConfig",

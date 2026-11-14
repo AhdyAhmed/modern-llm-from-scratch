@@ -32,15 +32,7 @@ from src.tokenizer.bpe import ByteLevelBPETokenizer
 from src.tokenizer.char_tokenizer import CharTokenizer
 
 
-def run_check(name: str, fn: Callable[[], str]) -> Tuple[str, bool, str, float]:
-    t0 = time.time()
-    try:
-        details = fn()
-        elapsed = time.time() - t0
-        return name, True, details, elapsed
-    except Exception as e:
-        elapsed = time.time() - t0
-        return name, False, f"FAILED: {e}", elapsed
+from scripts.verify_common import execute_audit_suite, run_check
 
 
 def check_causal_mask_gradient_isolation() -> str:
@@ -262,18 +254,45 @@ def check_phase6_deepseek_moe() -> str:
     return f"DeepSeekMoE verified: Count conserved ({expected_assignments}), iso-compute matched ({iso['active_ffn_param_diff_pct']:.2f}%), permutation equivariant ({max_diff:.2e})"
 
 
+def check_phase7_structured_sft() -> str:
+    from src.alignment.dataset import (
+        build_instruction_story_dataset,
+        get_hand_checked_sft_fixture,
+    )
+
+    # 1. Hand-checked fixture audit
+    fix = get_hand_checked_sft_fixture()
+    assert fix["expected_labels"][0] == -100
+    assert fix["expected_labels"][1] == -100
+    assert fix["expected_labels"][2] == 201
+    assert fix["expected_labels"][4] == 50256
+    assert fix["expected_labels"][5] == -100
+
+    # 2. Strict prompt gradient isolation
+    cfg = get_tiny_test_config(vocab_size=500, n_embd=32, n_head=2, block_size=16)
+    model = GPTModel(cfg)
+    x = torch.randint(1, 450, (2, 16), dtype=torch.long)
+    y = torch.randint(1, 450, (2, 16), dtype=torch.long)
+    prompt_len = 5
+    y[:, :prompt_len] = -100
+    logits, loss, _ = model(x, targets=y)
+    logits_grad = torch.autograd.grad(loss, logits, retain_graph=True)[0]
+    prompt_grad_max = logits_grad[:, :prompt_len, :].abs().max().item()
+    assert prompt_grad_max == 0.0
+
+    # 3. Disjoint dataset splits
+    splits = build_instruction_story_dataset()
+    train_ids = set(ex.example_id for ex in splits["train"])
+    val_ids = set(ex.example_id for ex in splits["val"])
+    assert len(train_ids.intersection(val_ids)) == 0
+
+    return (
+        f"Structured SFT verified: Fixture matched, prompt gradient strictly zero ({prompt_grad_max:.2e}), "
+        f"disjoint dataset ({len(splits['train'])} train / {len(splits['val'])} val)"
+    )
+
+
 def main():
-    if hasattr(sys.stdout, "reconfigure"):
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
-
-    print("=" * 80)
-    print("   gpt-from-scratch: PRE-FLIGHT VERIFICATION & HEALTH DASHBOARD")
-    print("   Auditing code, math invariants, and workspaces prior to cloud GPU runs")
-    print("=" * 80)
-
     checks: List[Tuple[str, Callable[[], str]]] = [
         ("Causal Mask Gradient Isolation", check_causal_mask_gradient_isolation),
         ("KV-Cache Logit Parity", check_kv_cache_logit_parity),
@@ -287,27 +306,15 @@ def main():
         ("Phase 4 Modern Dense Architecture Verification", check_phase4_modern_dense),
         ("Phase 5 Inference Engine & INT8 Quantization", check_phase5_inference_engine),
         ("Phase 6 Sparse DeepSeekMoE Verification", check_phase6_deepseek_moe),
+        ("Phase 7 Structured SFT with Prompt Masking", check_phase7_structured_sft),
     ]
 
-    results = []
-    all_passed = True
-    for name, fn in checks:
-        chk_name, passed, details, elapsed = run_check(name, fn)
-        results.append((chk_name, passed, details, elapsed))
-        if not passed:
-            all_passed = False
-        tag = "[ PASS ]" if passed else "[ FAIL ]"
-        print(f"{tag:<8} | {chk_name:<40} ({elapsed*1000:6.1f}ms)")
-        print(f"         +-- {details}")
-
-    print("-" * 80)
-    if all_passed:
-        print(f"ALL {len(checks)} PRE-FLIGHT VERIFICATION CHECKS PASSED SUCCESSFULLY!")
-        print("Local workspace is healthy. Ready to sync and execute on Google Colab GPU.")
-        sys.exit(0)
-    else:
-        print("VERIFICATION FAILED: Address the issues above before running cloud GPU jobs.")
-        sys.exit(1)
+    ok = execute_audit_suite(
+        title="gpt-from-scratch: PRE-FLIGHT VERIFICATION & HEALTH DASHBOARD\n   Auditing code, math invariants, and workspaces prior to cloud GPU runs",
+        checks=checks,
+        success_msg="Local workspace is healthy. Ready to sync and execute on Google Colab GPU.",
+    )
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

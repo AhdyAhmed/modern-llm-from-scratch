@@ -33,6 +33,31 @@ TINY_STORIES_TRAIN_URL = (
 )
 
 
+def download_url_authenticated(url: str, dest_path: Path):
+    """Downloads a file with optional Hugging Face Bearer authentication token."""
+    token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    if not token:
+        try:
+            from dotenv import load_dotenv
+            load_dotenv()
+            token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+        except ImportError:
+            pass
+    if not token:
+        try:
+            from google.colab import userdata
+            token = userdata.get("HF_TOKEN")
+        except Exception:
+            pass
+
+    headers = {"User-Agent": "gpt-from-scratch/1.0"}
+    if token and "huggingface.co" in url:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req) as resp, open(dest_path, "wb") as f_out:
+        shutil.copyfileobj(resp, f_out)
+
+
 def is_cache_valid(cache_dir: Path, expected_vocab_size: Optional[int] = None) -> bool:
     """Verify all required binary shards and manifest metadata exist and are non-empty."""
     if not cache_dir.exists():
@@ -115,7 +140,7 @@ def build_tinystories_pipeline(output_dir: Path, max_train_bytes: Optional[int] 
     # 1. Download Validation Shard (~20MB)
     if not val_txt_path.exists():
         print(f"Downloading TinyStories validation shard from {TINY_STORIES_VAL_URL}...")
-        urllib.request.urlretrieve(TINY_STORIES_VAL_URL, val_txt_path)
+        download_url_authenticated(TINY_STORIES_VAL_URL, val_txt_path)
 
     val_text = val_txt_path.read_text(encoding="utf-8")
     val_ids = np.array(enc.encode_ordinary(val_text), dtype=np.uint16)
@@ -126,7 +151,7 @@ def build_tinystories_pipeline(output_dir: Path, max_train_bytes: Optional[int] 
     # 2. Download Training Shard
     if not train_txt_path.exists():
         print(f"Downloading TinyStories training data from {TINY_STORIES_TRAIN_URL}...")
-        urllib.request.urlretrieve(TINY_STORIES_TRAIN_URL, train_txt_path)
+        download_url_authenticated(TINY_STORIES_TRAIN_URL, train_txt_path)
 
     # Stream in chunks to keep RAM light
     train_tokens_list = []

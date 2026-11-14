@@ -14,15 +14,17 @@ def get_cosine_lr(
     it: int,
     warmup_iters: int,
     lr_decay_iters: int,
-    max_lr: float,
+    max_lr: Optional[float] = None,
     min_lr: Optional[float] = None,
+    learning_rate: Optional[float] = None,
 ) -> float:
     """
     Computes learning rate with linear warmup and cosine decay.
-    1. Linear warmup: lr increases linearly from 0 to max_lr for it < warmup_iters.
-    2. Cosine decay: lr decays smoothly towards min_lr for warmup_iters <= it <= lr_decay_iters.
-    3. Beyond lr_decay_iters: lr stays flat at min_lr.
+    Supports both `max_lr` and `learning_rate` parameter names for universal compatibility.
     """
+    if max_lr is None:
+        max_lr = learning_rate if learning_rate is not None else 6e-4
+
     if min_lr is None:
         min_lr = max_lr * 0.1
 

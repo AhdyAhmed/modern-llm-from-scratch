@@ -1,27 +1,46 @@
 """
-Data Pipeline & Streaming Package (src/data/__init__.py)
+Data Package (src/data/__init__.py)
 
-Exposes:
-- `ensure_dataset_ready`: Smart Drive cache resolution and NVMe staging engine
-- `is_cache_valid`: Integrity check for tokenized datasets
-- `build_tinyshakespeare_char_pipeline`: Built-in char-level dataset downloader
-- `MemmapDataset`: Zero-RAM torch Dataset for flat memory-mapped `.bin` shards
-- `get_memmap_batch`: Fast asynchronous batch sampler with GPU pinned memory
+Exports dataset pipelines across all phases:
+- Base: `load_token_memmap`, `slice_causal_tokens`, `pad_and_collate_sequences`
+- Phase 1: `ensure_dataset_ready`, `is_cache_valid`, `build_tinyshakespeare_char_pipeline`, `build_tinystories_pipeline`
+- Phase 2: `MemmapDataset`, `get_memmap_batch`
+- Phase 7: `SFTDataset`, `PromptTemplate`, `collate_sft_batch`
 """
 
+from src.data.base_dataset import load_token_memmap, pad_and_collate_sequences, slice_causal_tokens
 from src.data.dataset import MemmapDataset, get_memmap_batch
 from src.data.drive_cache import (
-    REQUIRED_FILES,
     build_tinyshakespeare_char_pipeline,
+    build_tinystories_pipeline,
     ensure_dataset_ready,
     is_cache_valid,
 )
+from src.data.phase7_data import (
+    PromptTemplate,
+    SFTDataset,
+    SFTExample,
+    build_instruction_story_dataset,
+    collate_sft_batch,
+    get_hand_checked_sft_fixture,
+    prepare_sft_pair,
+)
 
 __all__ = [
-    "REQUIRED_FILES",
+    "load_token_memmap",
+    "slice_causal_tokens",
+    "pad_and_collate_sequences",
+    "MemmapDataset",
+    "get_memmap_batch",
     "ensure_dataset_ready",
     "is_cache_valid",
     "build_tinyshakespeare_char_pipeline",
-    "MemmapDataset",
-    "get_memmap_batch",
+    "build_tinystories_pipeline",
+    "PromptTemplate",
+    "SFTDataset",
+    "SFTExample",
+    "build_instruction_story_dataset",
+    "collate_sft_batch",
+    "prepare_sft_pair",
+    "get_hand_checked_sft_fixture",
 ]

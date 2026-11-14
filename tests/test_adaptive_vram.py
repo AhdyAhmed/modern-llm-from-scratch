@@ -87,9 +87,9 @@ def test_workload_scaling_across_families():
         moe = get_adaptive_vram_config("cuda:0", model_family="moe")
         assert moe["micro_batch_size"] == 64
 
-        # 4. SFT (prompt-completion sequences)
+        # 4. SFT (prompt-completion sequences: tuned to 64 for ~19GB L4 saturation)
         sft = get_adaptive_vram_config("cuda:0", model_family="sft")
-        assert sft["micro_batch_size"] == 48
+        assert sft["micro_batch_size"] == 64
 
         # 5. DPO (chosen + rejected completions simultaneously -> 24 micro_batch)
         dpo = get_adaptive_vram_config("cuda:0", model_family="dpo")

@@ -27,21 +27,35 @@ To enable rapid local development while training on high-end Google Colab GPUs (
 | :--- | :--- | :--- |
 | `docs/design.md` | Both (`local` & `upload`) | Architectural blueprint, mathematical formulations, data pipeline design, and benchmark protocol |
 | `docs/roadmap.md` | Both (`local` & `upload`) | Phase-by-phase, day-by-day implementation, training, and observation schedule |
-| `src/config.py` | Both (`local` & `upload`) | Dataclass-based feature flags enabling seamless toggling between GPT-1, GPT-2, LLaMA/GPT-4 dense, and MoE/MLA architectures |
+| `configs/` | Both (`local` & `upload`) | Central base configuration (`base.py`) + dedicated phase-specific presets (`phase1.py` through `phase7.py`) |
+| `src/config.py` | Both (`local` & `upload`) | Central configuration re-export facade maintaining 100% backward compatibility |
 | `src/tokenizer/` | Both (`local` & `upload`) | Character-level tokenizer and pure-Python Byte-Level BPE tokenizer + fast batch encoder |
-| `src/data/drive_cache.py` | Both (`local` & `upload`) | Smart dataset resolution engine that detects existing tokenized `.bin` shards in Google Drive or triggers the download-and-tokenize pipeline on cache miss |
-| `src/data/dataset.py` | Both (`local` & `upload`) | Zero-copy `numpy.memmap` streaming `Dataset` and deterministic batch sampler |
+| `src/data/base_dataset.py` | Both (`local` & `upload`) | Central base dataset utilities: zero-RAM memmap loading, causal token slicing ($y = x[1:]$), and padding collation |
+| `src/data/phase1_data.py` | Both (`local` & `upload`) | Phase 1 token streaming pipelines (Char & BPE) |
+| `src/data/phase2_data.py` | Both (`local` & `upload`) | Phase 2 `MemmapDataset` and random batch sampling with safe buffer `close()` |
+| `src/data/phase7_data.py` | Both (`local` & `upload`) | Phase 7 SFT prompt-masked dataset and collator |
+| `src/data/drive_cache.py` | Both (`local` & `upload`) | Smart dataset resolution engine for Google Drive caching and NVMe staging |
+| `src/data/dataset.py` | Both (`local` & `upload`) | Central backward-compatible data facade delegating to base and phase modules |
+| `src/model/base.py` | Both (`local` & `upload`) | Central `BaseTransformerBlock` and `BaseGPTModel` (weight tying, scaled init, residual routing, KV dispatch, generate()) |
 | `src/model/norms.py` | Both (`local` & `upload`) | LayerNorm (Pre-LN / Post-LN) and [RMSNorm](https://arxiv.org/abs/1910.07467) implementations |
-| `src/model/positional.py` | Both (`local` & `upload`) | Learned absolute positional embeddings, Sinusoidal, [RoPE](https://arxiv.org/abs/2104.09864), and NTK-aware / YaRN context scaling |
-| `src/model/attention.py` | Both (`local` & `upload`) | Causal MHA ([Vaswani et al.](https://arxiv.org/abs/1706.03762)), [FlashAttention](https://arxiv.org/abs/2205.14135) / SDPA, MQA, [GQA](https://arxiv.org/abs/2305.13245), QK-Norm, Sliding Window, and [MLA](https://arxiv.org/abs/2405.04434) |
+| `src/model/positional.py` | Both (`local` & `upload`) | Learned absolute positional embeddings, Sinusoidal, [RoPE](https://arxiv.org/abs/2104.09864), and NTK-aware context scaling |
+| `src/model/attention.py` | Both (`local` & `upload`) | Causal MHA ([Vaswani et al.](https://arxiv.org/abs/1706.03762)), [FlashAttention](https://arxiv.org/abs/2205.14135) / SDPA, MQA, [GQA](https://arxiv.org/abs/2305.13245), and QK-Norm |
 | `src/model/ffn.py` | Both (`local` & `upload`) | Standard GELU MLP, gated [SwiGLU](https://arxiv.org/abs/2002.05202) FFN, and Sparse Top-K Mixture-of-Experts ([DeepSeekMoE](https://arxiv.org/abs/2405.04434)) |
-| `src/model/transformer.py` | Both (`local` & `upload`) | Modular `GPTBlock` and `GPTModel` assembling any era's configuration with weight tying and custom initialization |
-| `src/training/` | Both (`local` & `upload`) | Custom AdamW, Cosine LR scheduler, AMP mixed precision (`bf16`/`fp16`), gradient accumulation, activation checkpointing, and telemetry logger |
-| `src/inference/` | Both (`local` & `upload`) | Autoregressive generator, KV-Cache engine, Paged KV block table, INT8/INT4 weight quantizer, and speculative decoding |
-| `src/alignment/` | Both (`local` & `upload`) | SFT loss-masked trainer, from-scratch LoRA linear wrappers, [DPO](https://arxiv.org/abs/2305.18290) loss, and [GRPO](https://arxiv.org/abs/2402.03300) group rollout trainer |
+| `src/model/phase*_model.py` | Both (`local` & `upload`) | Dedicated phase model files (`phase2_model.py` through `phase7_model.py`) extending the central base |
+| `src/model/transformer.py` | Both (`local` & `upload`) | Modular `GPTModel` and `GPTBlock` facade supporting dynamic era configuration |
+| `src/training/base_trainer.py` | Both (`local` & `upload`) | Central `BaseTrainer` handling precision resolution (`bf16`/`fp16`/`fp32`), microbatch accumulation, independent RNG eval, single-best checkpointing |
+| `src/training/optimizer_base.py` | Both (`local` & `upload`) | Central optimizer parameter partitioning (`partition_parameter_groups()`), AdamW factory, and fused AdamW detection |
+| `src/training/benchmark_base.py` | Both (`local` & `upload`) | Central benchmarking base handling CUDA synchronization, warmup discarding, and statistical latency aggregation |
+| `src/training/trainer_phase*.py` | Both (`local` & `upload`) | Dedicated phase trainers (`trainer_phase2.py`, `phase3`, `phase4`, `phase6`, `phase7`) subclassing `BaseTrainer` |
+| `src/training/optimizer*.py` | Both (`local` & `upload`) | Phase-specific optimizer configurations delegating to `optimizer_base.py` |
+| `src/training/benchmark_phase*.py`| Both (`local` & `upload`) | Phase-specific benchmark execution scripts |
+| `src/inference/` | Both (`local` & `upload`) | Autoregressive generator, Static/Paged KV-Cache engine, INT8 weight quantizer, and speculative decoding |
+| `src/alignment/` | Both (`local` & `upload`) | SFT prompt-masked trainer, from-scratch LoRA linear wrappers, [DPO](https://arxiv.org/abs/2305.18290) loss, and [GRPO](https://arxiv.org/abs/2402.03300) group rollout trainer |
+| `scripts/verify_common.py` | Both (`local` & `upload`) | Central verification engine powering all pre-flight check suites |
+| `scripts/verify_phase*.py` | Both (`local` & `upload`) | Dedicated pre-flight verification scripts for Phases 1 through 7 |
+| `scripts/verify_all.py` | Both (`local` & `upload`) | Master pre-flight verification suite auditing all mathematical, causal, and architectural invariants |
 | `scripts/sync_to_upload.py` | `local` only | One-command Python utility that mirrors code, configs, docs, and notebooks from `gpt-from-scratch/` into `gpt-from-scratch-upload/` while stripping heavy artifacts |
-| `notebooks/colab_runner.ipynb` | Both (`local` & `upload`) | Master Colab notebook that mounts Google Drive, verifies/builds cached datasets, executes the current Phase/Day experiment, and writes observation logs back to Drive |
-| `data/raw/` & `data/tokenized/` | `local` (and created dynamically on Drive inside `data_cache/`) | Raw downloaded text/parquet files and tokenized `.bin` memory-mapped binary arrays |
+| `notebooks/` | Both (`local` & `upload`) | Dedicated phase notebook folders (`phase1_foundation/` through `phase7_alignment_and_reasoning/`) |
 
 ### Automated One-Way Code Synchronization (`scripts/sync_to_upload.py`)
 
@@ -246,3 +260,53 @@ These decisions apply to future work only. This revision changes documentation; 
 | Use task-appropriate post-training | Establish correct assistant labels, LoRA and DPO references; gate GRPO on validated rollouts, a verifier and usable reward variation. | The current small-model demonstrations do not establish instruction-following or reasoning capability. |
 
 The [future design specification](future_phase_design.md) defines module responsibilities, tensor/state contracts, notebook gaps, algorithm references and handoff requirements. The [experiment protocol](future_experiments.md) defines data identity, numerical tolerances, compute caps, artifact schemas and completion evidence. The [roadmap](roadmap.md) assigns those requirements to Days 11–36 and preserves the completed phases.
+
+## 7. Mandatory Codebase Architecture: Central Base & Phase-Isolated Extension Standard (DRY Rule)
+
+To prevent code redundancy, eliminate copy-paste drift, and guarantee that earlier phase baselines remain 100% frozen and operational when advancing through the roadmap, all code in this repository strictly adheres to the **Central Base & Phase-Isolated Extension Standard**.
+
+### 7.1 Core Invariants for Current and Future Work
+
+1. **Zero Redundancy / DRY Across Everything**:
+   - Shared mechanics, mathematical helpers, base loops, parameter partitioning, device discovery, and collation routines must reside in central base modules.
+   - Never duplicate training loops, optimizer group extractors, or forward dispatch methods across phase files.
+2. **Phase-Specific Files for Extensions Only**:
+   - Each phase maintains its own dedicated file containing *only* what differentiates that phase from the base abstraction.
+   - Phase-specific classes must inherit from the corresponding central base class (e.g., `TrainerPhaseX(BaseTrainer)`, `GPTPhaseXBlock(BaseTransformerBlock)`).
+3. **Non-Destructive Coexistence & Immutability**:
+   - Phase $N$ must NEVER modify, monkey-patch, or break Phase $< N$ code, presets, or checkpoints.
+   - Baseline models from previous phases must be able to load, train, and evaluate alongside newer phases in the same environment.
+4. **Mandatory Full-Stack Symmetry**:
+   Every project phase (Phases 1 through 7 and any future phase/experiment) must feature symmetrical, phase-specific entry points across all repository subsystems:
+
+| Subsystem | Central Base File (Shared Logic) | Phase-Specific Extension Files | Responsibility & Rule |
+| :--- | :--- | :--- | :--- |
+| **Configurations** | `configs/base.py` | `configs/phase1.py` ... `configs/phase7.py` | Central dataclass `ModelConfig` with validation; phase files define era presets. Re-exported via `src/config.py`. |
+| **Models** | `src/model/base.py` | `src/model/phase2_model.py` ... `phase7_model.py` | `BaseTransformerBlock` & `BaseGPTModel` (weight tying, scaled init, residual dispatch, KV logic); phase files define block layers. |
+| **Trainers** | `src/training/base_trainer.py` | `src/training/trainer_phase2.py` ... `trainer_phase7.py` | `BaseTrainer` handles precision (`bf16`/`fp16`/`fp32`), microbatch accumulation, independent eval RNG, checkpoint saving, telemetry; phase trainers hook phase-specific objectives. |
+| **Optimizers** | `src/training/optimizer_base.py` | `src/training/optimizer_phase3.py` ... `optimizer_phase6.py` | `partition_parameter_groups()`, `build_adamw_optimizer()`, fused detection; phase files provide thin aliases/specializations. |
+| **Benchmarks** | `src/training/benchmark_base.py` | `src/training/benchmark_phase2.py` ... `benchmark_phase7.py` | `run_isolated_benchmark()` provides warmup discarding, CUDA synchronization, and statistical latency aggregation. |
+| **Data Pipelines** | `src/data/base_dataset.py` | `src/data/phase1_data.py`, `phase2_data.py`, `phase7_data.py` | Memmap loading, causal offset slicing ($y = x[1:]$), padding collation; phase files implement dataset classes. |
+| **Post-Training** | `src/alignment/` | `src/alignment/dataset.py`, `src/alignment/trainer.py` | Common SFT collator, prompt masking fixtures; future DPO/LoRA/GRPO extensions subclass central bases. |
+| **Pre-Flight Audits** | `scripts/verify_common.py` | `scripts/verify_phase1.py` ... `scripts/verify_phase7.py` | Unified `run_check` and `execute_audit_suite`; each phase provides its self-contained pre-flight audit. |
+| **Master Audit** | `scripts/verify_all.py` | Aggregates all phase audits | Must pass 100% prior to any cloud GPU dispatch. |
+| **Unit Tests** | `tests/` | `tests/test_phase1_foundation.py` ... `test_phase7_sft.py` | Symmetrical test coverage across all 7 phases with zero test regression. |
+
+### 7.2 Protocol for Future AI Assistants and Developers
+
+When continuing work in another chat or session:
+1. **Never copy-paste existing code into a new file.** If logic is shared, refactor or locate it in the appropriate central `base_*.py` module.
+2. **When implementing a new phase or feature (e.g., Phase 7 Day 33 LoRA, Day 34 DPO, Day 35 GRPO):**
+   - Place configuration presets in `configs/phase7.py` (or new phase config).
+   - Place dataset logic in `src/data/phaseX_data.py` or `src/alignment/`.
+   - Place trainer specializations in `src/training/trainer_phaseX.py` or `src/alignment/`.
+   - Place model variations in `src/model/phaseX_model.py` inheriting from `BaseTransformerBlock` / `BaseGPTModel`.
+   - Implement or extend `scripts/verify_phaseX.py` using `scripts/verify_common.py`.
+   - Add unit tests in `tests/test_phaseX_*.py`.
+3. **Run the complete test and verification suite** (`pytest tests -v` and `python scripts/verify_all.py`) to confirm zero regressions across prior phases.
+4. **Synchronize lightweight code** using `python scripts/sync_to_upload.py` and verify upload size remains strictly $< 5.0\text{ MB}$.
+5. **Strict Secret Management & Zero Credential Leaks**:
+   - Never hardcode API keys or Hugging Face tokens in code, configs, or notebooks.
+   - Store secrets locally in `.env` (which is strictly ignored by `.gitignore`).
+   - Provide clean `.env.example` templates with redacted placeholder values.
+   - Resolve credentials at runtime using `resolve_hf_token()`, falling back to Google Colab userdata secrets (`from google.colab import userdata; userdata.get('HF_TOKEN')`) when running in cloud runtimes.

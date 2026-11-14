@@ -54,6 +54,18 @@ Proposed boundaries below describe future files/contracts, not currently importa
 
 Use new adapters and opt-in settings when shared modules eventually need extension. Do not rename, overwrite, clean up, or migrate Phase 1/2 artifacts. Compatibility failures block a future change; they do not justify editing completed phase records.
 
+### 2.1 Central Base & Phase-Isolated Extension Standard (DRY Mandate)
+
+All future development across Phases 3–7 and beyond must strictly implement the project's DRY architectural contract:
+1. **Central Base Modules**: All shared functionality across phases resides in dedicated base modules:
+   - Configuration: `configs/base.py` (`ModelConfig` and validation).
+   - Model: `src/model/base.py` (`BaseTransformerBlock` and `BaseGPTModel`).
+   - Training: `src/training/base_trainer.py` (`BaseTrainer`), `src/training/optimizer_base.py`, `src/training/benchmark_base.py`.
+   - Data: `src/data/base_dataset.py` (memmap streaming, offset slicing $y=x[1:]$, pad collation).
+   - Verification: `scripts/verify_common.py` (`run_check`, `execute_audit_suite`).
+2. **Phase-Specific Extensions**: Phase-specific logic (e.g. Phase 7 LoRA, DPO, GRPO) must reside strictly in phase-specific files (e.g., `configs/phaseX.py`, `src/model/phaseX_model.py`, `src/training/trainer_phaseX.py`, `src/data/phaseX_data.py`, `scripts/verify_phaseX.py`, `tests/test_phaseX_*.py`). Never duplicate base mechanics across phase files.
+3. **Immutability & Zero Regression**: New phase implementations must be 100% non-destructive and preserve backward compatibility with all prior phases and checkpoints. All 118+ existing unit tests and 13+ pre-flight verification checks must continue to pass without modification.
+
 ## 3. Phase 3: training correctness before performance claims
 
 ### 3.1 Run plan and update semantics
@@ -192,7 +204,12 @@ The goal at this scale is a correct learning pipeline and measurable performance
 
 ### 7.1 Data and SFT
 
-Start from an accepted Phase 4 checkpoint and its tokenizer. Use ordinary textual role delimiters and an existing EOS token initially. New special-token IDs require a separate tokenizer/embedding/output migration with matching cache identities; text resembling a tag is not automatically a special token.
+Start from an accepted Phase 6 (`phase6_deepseek_moe`) or Phase 4 (`phase4_modern_dense`) checkpoint and its tokenizer. Use ordinary textual role delimiters and an existing EOS token initially. New special-token IDs require a separate tokenizer/embedding/output migration with matching cache identities; text resembling a tag is not automatically a special token.
+
+**Target Hugging Face Dataset**: [`roneneldan/TinyStoriesInstruct`](https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct) (with parquet mirror `skeskinen/TinyStories-Instruct-hf`).
+* **Source & Authority**: The official instruction dataset authored by Ronen Eldan (Microsoft Research) directly tailored for small language models pre-trained on TinyStories.
+* **Schema**: Features and target word constraints (e.g., `Words: ...`, `Features: Dialogue, MoralValue`) paired with full short stories terminating in `<|endoftext|>`.
+* **Cohort Size**: 5,000 training examples, 500 validation examples, 500 held-out test examples.
 
 Define structured records with `example_id`, task/source, split, messages or prompt/response, tokenizer/template version, and provenance. Split/deduplicate before formatting or tokenization. Keep generated task templates and problem families separated across training, validation, and final evaluation. Toy examples are smoke fixtures only.
 
@@ -202,13 +219,24 @@ Prefer padded independent examples for the first implementation. If packing is i
 
 Pass gates in order: hand-inspected token/label fixture; loss and gradient checks; tiny-set overfit; checkpoint reload parity; then held-out task evaluation. Track answer accuracy/adherence, invalid/truncated completions, assistant-token NLL, and base-task retention separately.
 
+**Day 32 SFT Validation Milestone**: Completed and empirically validated on Phase 6 Sparse DeepSeekMoE (`checkpoints/phase7_sft_moe/best/best_model.pt`). Best held-out assistant NLL reached **1.3052 (PPL 3.69)** down from pre-SFT baseline **1.8181 (PPL 6.16)**. MoE routing audits over 100 validation sequences confirmed zero routing collapse (entropy ~2.06–2.07 vs theoretical max 2.0794 across all 8 routed experts). Hardware-adaptive Tier 3 VRAM policy (micro-batch 64, grad accum 2) safely saturated **~19.1 GB VRAM (~87%)** on 24GB L4 GPU with zero OOM risk. Zero API keys committed: credentials managed strictly via `.env` / `.env.example` and `resolve_hf_token()`.
+
+![Phase 7 SFT Dashboard](assets/phase7_sft_moe_curves.png)
+
 ### 7.2 LoRA
 
 Use frozen base weights with `W_effective = W0 + (alpha/r) BA`; initialize `B=0` and record target modules, rank, scale and dropout. First confirm identical initial logits and zero base gradients. Count actual trainable parameters; a fixed “under 2%” claim is not valid for every rank/module choice.
 
+**Target Dataset**: Use the **exact same `roneneldan/TinyStoriesInstruct` cohort** and budget (5,000 samples, 150 steps) as Day 32 to guarantee a controlled, scientific comparison isolating rank $r \in \{4, 8, 16\}$ against full SFT without data distribution confounding.
+
 Compare small ranks such as 4, 8 and 16 under the same SFT budget. Verify merge/unmerge equivalence, prevent double merging, and reload the adapter with its exact base checkpoint hash. Report optimizer memory and activation memory separately.
 
 ### 7.3 DPO
+
+**Target Hugging Face Dataset**: [`Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2`](https://huggingface.co/datasets/Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2) (and `mr3haque/SLM-RL-Agents-Data` preference splits).
+* **Format**: Binarized preference triples: `(prompt, chosen, rejected)`.
+* **Task**: Chosen responses satisfy story prompt constraints (dialogue, vocabulary, moral conclusion); rejected responses contain hallucinations, rule violations, or ungrounded endings.
+* **Cohort Size**: 2,000 training pairs, 250 validation pairs, 250 test pairs.
 
 Each record contains one prompt and complete chosen/rejected responses. Sum shifted completion-token log probabilities, including EOS under a fixed rule, and exclude prompt/padding. Avoid truncation that erases the preference or leaves an empty response.
 
@@ -219,6 +247,10 @@ The reference must be the accepted SFT policy. Disabling an adapter represents t
 Measure held-out preference accuracy, reward margin, response length, task accuracy and base-task retention. Reference-relative preference scores alone do not establish better answers. DPO must use validation-selected checkpoints and a separate final evaluation set.
 
 ### 7.4 Conditional GRPO pilot
+
+**Target Hugging Face Dataset**: [`ChilleD/SVAMP`](https://huggingface.co/datasets/ChilleD/SVAMP) and 1-to-2 step arithmetic subsets of [`openai/gsm8k`](https://huggingface.co/datasets/openai/gsm8k).
+* **Task**: Elementary grade-school word arithmetic with deterministic numeric ground truth.
+* **Cohort Size**: 1,500 prompt rollouts, 200 validation prompts, 200 test prompts.
 
 Entry requires correct rollout generation, an independently tested deterministic answer verifier, and an SFT pilot producing both successes and failures. Start with simple arithmetic and bounded response lengths. If groups consistently have identical rewards, record insufficient signal and return to SFT/task design.
 

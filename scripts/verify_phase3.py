@@ -41,17 +41,7 @@ from src.training.optimizer_phase3 import (
 )
 from src.training.train import Trainer as TrainerPhase2
 from src.training.trainer_phase3 import Phase3TrainingConfig, TrainerPhase3
-
-
-def run_check(name: str, fn: Callable[[], str]) -> Tuple[str, bool, str, float]:
-    t0 = time.time()
-    try:
-        details = fn()
-        elapsed = time.time() - t0
-        return name, True, details, elapsed
-    except Exception as e:
-        elapsed = time.time() - t0
-        return name, False, f"FAILED: {e}", elapsed
+from scripts.verify_common import execute_audit_suite, run_check
 
 
 def check_optimizer_partitioning() -> str:
@@ -243,17 +233,6 @@ def check_phase2_immutability() -> str:
 
 
 def main():
-    if hasattr(sys.stdout, "reconfigure"):
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
-
-    print("=" * 80)
-    print("   gpt-from-scratch: PHASE 3 (ERA 2) PRE-FLIGHT VERIFICATION SUITE")
-    print("   Auditing Modern Training Dynamics, FlashAttention, and Non-Destructive Separation")
-    print("=" * 80)
-
     checks: List[Tuple[str, Callable[[], str]]] = [
         ("Phase 3 Optimizer Disjoint Partitioning", check_optimizer_partitioning),
         ("Fused AdamW Capability Auditing", check_fused_adamw_detection),
@@ -266,23 +245,12 @@ def main():
         ("Phase 2 Baseline Immutability & Coexistence", check_phase2_immutability),
     ]
 
-    all_passed = True
-    for name, fn in checks:
-        chk_name, passed, details, elapsed = run_check(name, fn)
-        if not passed:
-            all_passed = False
-        tag = "[ PASS ]" if passed else "[ FAIL ]"
-        print(f"{tag:<8} | {chk_name:<45} ({elapsed*1000:6.1f}ms)")
-        print(f"         +-- {details}")
-
-    print("-" * 80)
-    if all_passed:
-        print(f"ALL {len(checks)} PHASE 3 VERIFICATION CHECKS PASSED SUCCESSFULLY!")
-        print("Phase 3 is fully verified locally and ready to sync to Google Colab GPU.")
-        sys.exit(0)
-    else:
-        print("VERIFICATION FAILED: Check issues above.")
-        sys.exit(1)
+    ok = execute_audit_suite(
+        title="gpt-from-scratch: PHASE 3 (ERA 2) PRE-FLIGHT VERIFICATION SUITE",
+        checks=checks,
+        success_msg="Phase 3 is fully verified locally and ready to sync to Google Colab GPU.",
+    )
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

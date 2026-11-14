@@ -37,6 +37,11 @@ class MoERoutingStats:
     cv_load: float                       # Coefficient of variation of expert loads (std / mean)
     aux_loss: float                      # Scalar auxiliary load-balancing loss value
 
+    @property
+    def routing_entropy(self) -> float:
+        """Convenience alias for entropy representing routing distribution spread."""
+        return self.entropy
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert telemetry to a JSON-serializable dictionary."""
         return {
@@ -44,6 +49,7 @@ class MoERoutingStats:
             "expert_probs": [round(float(p), 5) for p in self.expert_probs.tolist()],
             "expert_load_fractions": [round(float(f), 5) for f in self.expert_load_fractions.tolist()],
             "entropy": round(self.entropy, 4),
+            "routing_entropy": round(self.entropy, 4),
             "empty_expert_count": self.empty_expert_count,
             "max_load_fraction": round(self.max_load_fraction, 4),
             "cv_load": round(self.cv_load, 4),
@@ -95,6 +101,11 @@ class MoERouter(nn.Module):
         # Telemetry cache from latest forward pass
         self.last_routing_stats: Optional[MoERoutingStats] = None
         self.last_aux_loss: Optional[torch.Tensor] = None
+
+    @property
+    def num_routed_experts(self) -> int:
+        """Total number of routed experts."""
+        return self.num_routed
 
     @property
     def last_stats(self) -> Optional[MoERoutingStats]:
@@ -474,6 +485,11 @@ class DeepSeekMoE(nn.Module):
         # Telemetry cache from latest forward pass
         self.last_routing_stats: Optional[MoERoutingStats] = None
         self.last_aux_loss: Optional[torch.Tensor] = None
+
+    @property
+    def num_routed_experts(self) -> int:
+        """Total number of routed experts."""
+        return self.num_routed
 
     @property
     def last_stats(self) -> Optional[MoERoutingStats]:

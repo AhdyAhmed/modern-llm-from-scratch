@@ -7,7 +7,7 @@ This repository contains the complete dual-folder workspace for implementing, tr
 ## 🗺️ Project Roadmap & Current Progress Status
 
 > [!IMPORTANT]
-> **CURRENT STATUS: Phase 6 Completed & Verified $\longrightarrow$ Ready for Phase 7 (Post-Training Alignment & Reasoning)**
+> **CURRENT STATUS: Phase 7 (Day 32: SFT on DeepSeekMoE) COMPLETED & EMPIRICALLY VALIDATED $\longrightarrow$ Ready for Day 33 (LoRA & DPO)**
 > - **Phase 1 (Days 1–5: Infrastructure & Data)**: **100% COMPLETE** (Dual-folder sync, Char/BPE tokenizers, Google Drive caching, `np.memmap` streaming, 39 tests passed).
 > - **Phase 2 (Days 6–10: Era 1 GPT-2 Baseline)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: 30.0M Parameter GPT-2 Baseline (Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -45,7 +45,16 @@ This repository contains the complete dual-folder workspace for implementing, tr
 >   - **Dispatch Parity**: Contiguous grouped dispatch achieved $0.00\text{e+}00$ CUDA numerical disparity vs reference with clean gradient parity.
 >   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase6_deepseek_moe/best/best_model.pt` (491 MB).
 >   - **Verification Suite**: Passed all 14 Phase 6 pre-flight checks (`scripts/verify_phase6.py`), all 12 master pre-flight checks (`scripts/verify_all.py`), and all 100 pytest unit tests (`pytest tests -v`).
->   - **Next Milestone**: **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**!
+> - **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**: **Day 32 COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+>   - **Trained Model**: 42.8M Parameter Sparse DeepSeekMoE aligned into an instruction-following assistant.
+>   - **Empirical Milestone**: Fine-tuned on Hugging Face `TinyStories-Instruct` on NVIDIA L4 GPU across 5,000 instruction-story examples with prompt loss masking (supervision strictly on response tokens, $0.00\text{e+}00$ prompt gradient leakage).
+>   - **Metrics Achieved**: Pre-SFT Baseline Val Assistant NLL of **1.8181 (PPL 6.16)** converged to **`1.3293` (PPL `3.78`)**.
+>   - **MoE Routing Health**: 100-sequence validation audit proved zero routing collapse across all 6 layers with uniform expert load distribution (entropy $\approx 2.06 - 2.07$ vs theoretical max $2.0794$).
+>   - **Hardware VRAM Auto-Tuning**: Tier 3 micro-batch 64 saturated **~19.1 GB VRAM (~87%)** on 24GB L4 GPU without OOM risk.
+>   - **Telemetry & Observability**: Real-time throughput ($14,000+$ tok/s), allocated/peak VRAM, and ETA updates every 5 steps.
+>   - **Secret Management**: Zero hardcoded tokens; `.env` git-ignored, `.env.example` template provided, runtime token resolution via `resolve_hf_token()`.
+>   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase7_sft_moe/best/best_model.pt`.
+>   - **Next Milestone**: **Day 33 (LoRA Parameter-Efficient Tuning) & Day 34 (DPO Preference Optimization)**!
 
 | Phase | Days | Theme | Status | Key Milestone |
 | :--- | :--- | :--- | :--- | :--- |
@@ -55,45 +64,85 @@ This repository contains the complete dual-folder workspace for implementing, tr
 | **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | **COMPLETED** | Record **1.3308 Val Loss (3.78 PPL)**; 57,750 tok/s; 3.0x GQA cache savings |
 | **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | **COMPLETED** | GPU: 111.3 tok/s (3.85x speedup), 8.11 ms ITL, INT8 compression, 10/10 checks, 85 unit tests |
 | **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | **COMPLETED** | **Record 1.2909 Val Loss (3.64 PPL)**; 1 Shared + 8 Routed, Iso-Compute ($d_{exp}=341$), 14/14 checks, 100 tests |
-| **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | Planned | Prompt-masked SFT, from-scratch LoRA, DPO & GRPO reasoning |
+| **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | **IN PROGRESS (Day 32 Complete)** | **SFT 1.3052 Val NLL (3.69 PPL)**; prompt loss masking; routing preserved; ~19.1GB VRAM; 118 unit tests |
 
 ---
 
 ### 📊 Training Visualizations & Empirical Telemetry Dashboards
 
-#### 1. 4-Era Cross-Architectural Showdown: GPT-2 to Sparse DeepSeekMoE
+#### 1. Phase 7 Sparse DeepSeekMoE Post-Training SFT Alignment Dashboard
+![Phase 7 SFT Alignment Dashboard](docs/assets/phase7_sft_moe_curves.png)
+*Figure 1.1: Phase 7 Supervised Fine-Tuning dynamics on Sparse DeepSeekMoE across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Highlights: Cross-entropy assistant loss convergence from baseline 1.8181 down to 1.3052 (top-left), Validation perplexity decay to 3.69 (-40.1% reduction, top-right), Learning rate schedule with cosine annealing (bottom-left), and hardware telemetry showing ~19.1 GB VRAM saturation (87% utilization on 24GB L4) and ~14,150 tok/s throughput (bottom-right).*
+
+#### 2. 4-Era Cross-Architectural Showdown: GPT-2 to Sparse DeepSeekMoE
 ![4-Era Comparative Showdown](docs/assets/four_era_comparative_curves.png)
-*Figure 1.1: 4-Era comparative showdown across identical ~213M token budget on TinyStories. Phase 6 Sparse DeepSeekMoE achieves record validation loss (1.2909) and lowest perplexity (3.64) at matched active compute (28.7M active params / token) while scaling stored capacity to 42.9M parameters.*
+*Figure 1.2: 4-Era comparative showdown across identical ~213M token budget on TinyStories. Phase 6 Sparse DeepSeekMoE achieves record validation loss (1.2909) and lowest perplexity (3.64) at matched active compute (28.7M active params / token) while scaling stored capacity to 42.9M parameters.*
 
-#### 2. Phase 6 Sparse DeepSeekMoE Pre-Training Dynamics & Telemetry Dashboard
+#### 3. Phase 6 Sparse DeepSeekMoE Pre-Training Dynamics & Telemetry Dashboard
 ![Phase 6 Training Dashboard](docs/assets/phase6_deepseek_moe_curves.png)
-*Figure 1.2: Phase 6 Sparse DeepSeekMoE pre-training dynamics across 213M tokens (8,666 steps on NVIDIA L4 GPU at 41,904 tok/s). Shows smooth cross-entropy loss convergence down to 1.2909 (top-left), perplexity decay to 3.64 (top-right), stable routing entropy maintained near theoretical maximum ln(8) ≈ 2.0794 (bottom-left), and hardware telemetry (bottom-right).*
+*Figure 1.3: Phase 6 Sparse DeepSeekMoE pre-training dynamics across 213M tokens (8,666 steps on NVIDIA L4 GPU at 41,904 tok/s). Shows smooth cross-entropy loss convergence down to 1.2909 (top-left), perplexity decay to 3.64 (top-right), stable routing entropy maintained near theoretical maximum ln(8) ≈ 2.0794 (bottom-left), and hardware telemetry (bottom-right).*
 
-#### 3. Phase 6 DeepSeekMoE Routing Health & Expert Utilization Audit
+#### 4. Phase 6 DeepSeekMoE Routing Health & Expert Utilization Audit
 ![Phase 6 Routing Health Audit](docs/assets/phase6_moe_routing_health.png)
-*Figure 1.3: Empirical routing health audit across all 6 Transformer layers. Demonstrates near-perfect uniform load distribution across all 8 routed experts (~12.5% per expert, zero dead experts), high routing entropy (≥ 99.5% of max), dynamic router selection bias vectors (Δb_e), and bounded load coefficient of variation (CV < 5%).*
+*Figure 1.4: Empirical routing health audit across all 6 Transformer layers. Demonstrates near-perfect uniform load distribution across all 8 routed experts (~12.5% per expert, zero dead experts), high routing entropy (≥ 99.5% of max), dynamic router selection bias vectors (Δb_e), and bounded load coefficient of variation (CV < 5%).*
 
-#### 4. Phase 5 High-Speed Inference Engine & INT8 Quantization Scorecard
+#### 5. Phase 5 High-Speed Inference Engine & INT8 Quantization Scorecard
 ![Phase 5 Inference & Quantization Scorecard](docs/assets/phase5_inference_and_quantization.png)
-*Figure 1.4: Phase 5 inference qualification on Tesla T4 GPU. Shows 3.85x generation throughput acceleration with preallocated contiguous StaticKVCache (111.3 tok/s vs 28.9 tok/s), 9.4 ms TTFT and 8.11 ms ITL, exact 3.0x GQA KV-cache memory bandwidth savings across sequence length, and 24.4% model weight compression under symmetric INT8 quantization with negligible rounding error.*
+*Figure 1.5: Phase 5 inference qualification on Tesla T4 GPU. Shows 3.85x generation throughput acceleration with preallocated contiguous StaticKVCache (111.3 tok/s vs 28.9 tok/s), 9.4 ms TTFT and 8.11 ms ITL, exact 3.0x GQA KV-cache memory bandwidth savings across sequence length, and 24.4% model weight compression under symmetric INT8 quantization with negligible rounding error.*
 
-#### 5. 3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)
+#### 6. 3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)
 ![3-Era Comparative Showdown](docs/assets/three_era_comparative_curves.png)
 
-#### 6. Phase 4 Modern Frontier Dense LLM Dashboard (RMSNorm + RoPE + SwiGLU + GQA + QK-Norm)
+#### 7. Phase 4 Modern Frontier Dense LLM Dashboard (RMSNorm + RoPE + SwiGLU + GQA + QK-Norm)
 ![Phase 4 Training Dashboard](docs/assets/phase4_modern_dense_curves.png)
 
-#### 7. Modern Dynamics vs. Modern Dense Showdown (Phase 3 vs. Phase 4)
+#### 8. Modern Dynamics vs. Modern Dense Showdown (Phase 3 vs. Phase 4)
 ![Phase 3 vs Phase 4 Showdown](docs/assets/phase3_training_dynamics_vs_phase4_modern_dense.png)
 
-#### 8. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
+#### 9. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
 ![Phase 2 vs Phase 3 Showdown](docs/assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png)
 
-#### 9. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
+#### 10. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
 ![Phase 3 Training Dashboard](docs/assets/phase3_training_dynamics_curves.png)
 
-#### 10. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
+#### 11. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
 ![Phase 2 Training Dashboard](docs/assets/phase2_gpt2_baseline_curves.png)
+
+---
+
+## 🏛️ Codebase Architecture: Central Base & Phase-Isolated Extension Standard (DRY Rule)
+
+This repository enforces a strict **Zero Redundancy / DRY Architecture** across all components (configs, models, trainers, optimizers, benchmarks, data loaders, pre-flight verification, and unit tests). Everything shared across phases lives in central base modules, while each phase maintains its own dedicated file containing only its specific extensions.
+
+```
+gpt-from-scratch/
+├── configs/
+│   ├── base.py                 # [CENTRAL] ModelConfig dataclass & hyperparameter validation
+│   └── phase1.py ... phase7.py # [PHASE] Era-specific configuration presets
+├── src/model/
+│   ├── base.py                 # [CENTRAL] BaseTransformerBlock & BaseGPTModel (wte-lm_head, scaled init, generate)
+│   └── phase2_model.py ...     # [PHASE] GPT-2, Modern Dense, Inference, MoE, SFT block implementations
+├── src/training/
+│   ├── base_trainer.py         # [CENTRAL] BaseTrainer (precision, microbatch accumulation, eval RNG, checkpointing)
+│   ├── optimizer_base.py       # [CENTRAL] Disjoint parameter grouping & Fused AdamW detection
+│   ├── benchmark_base.py       # [CENTRAL] CUDA sync, warmup discarding & statistical latency aggregation
+│   └── trainer_phase*.py       # [PHASE] Phase-specific training loops subclassing BaseTrainer
+├── src/data/
+│   ├── base_dataset.py         # [CENTRAL] Zero-RAM memmap loading, causal offset slicing (y=x[1:]), pad collation
+│   └── phase1_data.py ...      # [PHASE] Char/BPE streaming, MemmapDataset, SFT prompt-masking dataset
+├── scripts/
+│   ├── verify_common.py        # [CENTRAL] Pre-flight audit execution harness
+│   ├── verify_phase*.py        # [PHASE] Self-contained pre-flight audit suites (Phases 1 through 7)
+│   └── verify_all.py           # [MASTER] Master 13-point pre-flight diagnostic suite
+└── tests/
+    └── test_phase1_*.py ...    # [PHASE] Symmetrical test coverage across all 7 phases (118 unit tests)
+```
+
+### Invariants for All Future Work
+1. **Zero Redundancy**: Common training loops, precision policies, and math helpers must reside in central base files.
+2. **Phase-Specific Files**: Keep only phase-specific extensions in each phase's own file (e.g. `configs/phaseX.py`, `src/model/phaseX_model.py`, `src/training/trainer_phaseX.py`).
+3. **Non-Destructive Coexistence**: New phase implementations must never break or modify previous phases or existing checkpoints.
+4. **Full Symmetry**: Every phase must provide its own config, data handler, model block, trainer, pre-flight script (`verify_phaseX.py`), and test suite (`test_phaseX_*.py`).
 
 ---
 

@@ -101,6 +101,37 @@ def export_steps_csv(train_steps: List[Dict], eval_steps: List[Dict], csv_path: 
             )
 
 
+def load_steps_csv(csv_path: Path) -> Tuple[List[Dict], List[Dict]]:
+    """Loads step metrics and evaluations from an existing CSV file."""
+    import csv, math
+    train_steps = []
+    eval_steps = []
+    with open(csv_path, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            s = int(r["step"])
+            tl = float(r["train_loss"])
+            lr = float(r.get("lr", 1e-4))
+            speed = float(r.get("speed_tok_s", 0.0))
+            vram = float(r.get("vram_mb", 0.0))
+            elapsed = float(r.get("elapsed_min", 0.0))
+            train_steps.append({
+                "step": s,
+                "train_loss": tl,
+                "lr": lr,
+                "speed_tok_s": speed,
+                "vram_mb": vram,
+                "elapsed_min": elapsed,
+            })
+            if r.get("val_loss"):
+                eval_steps.append({
+                    "step": s,
+                    "val_loss": float(r["val_loss"]),
+                    "val_ppl": float(r["val_ppl"]) if r.get("val_ppl") else math.exp(min(float(r["val_loss"]), 20.0)),
+                })
+    return train_steps, eval_steps
+
+
 def plot_training_dashboard(
     phase_tag: str,
     train_steps: List[Dict],
@@ -251,8 +282,19 @@ def auto_discover_and_visualize(phase_tag: str, output_dir: Path):
     """Auto-locates logs or notebooks for the given phase and generates visualizations."""
     output_dir.mkdir(parents=True, exist_ok=True)
     
+    # 1. First priority: Check if structured step CSV already exists
+    csv_existing = Path(f"logs/observations/{phase_tag}_steps.csv")
+    if csv_existing.exists():
+        print(f"[FOUND] Loading existing step metrics CSV from: {csv_existing}")
+        train_steps, eval_steps = load_steps_csv(csv_existing)
+        png_path = output_dir / f"{phase_tag}_curves.png"
+        plot_training_dashboard(phase_tag, train_steps, eval_steps, png_path)
+        return True
+
     nb_aliases = {
         "phase6_deepseek_moe": "phase6_sparse_moe",
+        "phase7_sft_moe": "phase7_alignment_and_reasoning",
+        "phase7_sft": "phase7_alignment_and_reasoning",
     }
     alias = nb_aliases.get(phase_tag, phase_tag)
 
@@ -262,6 +304,8 @@ def auto_discover_and_visualize(phase_tag: str, output_dir: Path):
         Path(f"../gpt-from-scratch-upload/notebooks/{phase_tag}/01_fresh_training.ipynb"),
         Path(f"notebooks/{alias}/01_fresh_training.ipynb"),
         Path(f"../gpt-from-scratch-upload/notebooks/{alias}/01_fresh_training.ipynb"),
+        Path(f"notebooks/{alias}/01b_sft_phase6_moe.ipynb"),
+        Path(f"../gpt-from-scratch-upload/notebooks/{alias}/01b_sft_phase6_moe.ipynb"),
         Path(f"notebooks/{phase_tag}/02_resume_training.ipynb"),
         Path(f"../gpt-from-scratch-upload/notebooks/{phase_tag}/02_resume_training.ipynb"),
         Path(f"notebooks/{alias}/02_resume_training.ipynb"),
@@ -686,7 +730,7 @@ def main():
         export_steps_csv(train_steps, eval_steps, csv_path)
         plot_training_dashboard(args.phase, train_steps, eval_steps, png_path)
     elif args.all:
-        for phase in ["phase2_gpt2_baseline", "phase3_training_dynamics", "phase4_modern_dense", "phase6_deepseek_moe"]:
+        for phase in ["phase2_gpt2_baseline", "phase3_training_dynamics", "phase4_modern_dense", "phase6_deepseek_moe", "phase7_sft_moe"]:
             try:
                 auto_discover_and_visualize(phase, out_dir)
             except Exception as e:

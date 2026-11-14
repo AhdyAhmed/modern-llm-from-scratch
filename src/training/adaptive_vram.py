@@ -92,7 +92,7 @@ def get_adaptive_vram_config(
         elif fam == "grpo":
             default_micro_batch, default_grad_accum = 8, 2
         elif fam == "sft":
-            default_micro_batch, default_grad_accum = 64, 2
+            default_micro_batch, default_grad_accum = 96, 2
         else:
             default_micro_batch, default_grad_accum = 128, 1
 
@@ -107,7 +107,7 @@ def get_adaptive_vram_config(
         elif fam == "grpo":
             default_micro_batch, default_grad_accum = 6, 2
         elif fam == "sft":
-            default_micro_batch, default_grad_accum = 48, 2
+            default_micro_batch, default_grad_accum = 64, 2
         else:
             default_micro_batch, default_grad_accum = 96, 1
 

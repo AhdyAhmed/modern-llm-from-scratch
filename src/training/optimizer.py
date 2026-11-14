@@ -1,14 +1,20 @@
 """
-Optimizer Configuration & Parameter Grouping (src/training/optimizer.py)
+Phase 2 Optimizer Configuration (src/training/optimizer.py)
 
-Separates 2D weight matrices (which undergo weight decay) from 1D biases and
-normalization scales (which do not receive weight decay), matching GPT-2/GPT-3 best practices.
+Constructs the Phase 2 baseline AdamW optimizer using central parameter partitioning.
+Preserves legacy API signature for backward compatibility.
 """
 
 from typing import Tuple
 
 import torch
 import torch.nn as nn
+
+from src.training.optimizer_base import (
+    build_adamw_optimizer,
+    is_fused_adamw_supported,
+    partition_parameter_groups,
+)
 
 
 def configure_optimizers(
@@ -20,24 +26,15 @@ def configure_optimizers(
 ) -> torch.optim.Optimizer:
     """
     Decouples 2D weight matrices (linear layers, embeddings) from 1D biases and normalizations.
-    Applies fused AdamW kernel if supported by current PyTorch and CUDA runtime.
+    Delegates to central optimizer infrastructure.
     """
-    param_dict = {pn: p for pn, p in model.named_parameters() if p.requires_grad}
-
-    # Any parameter that is 2D or greater gets weight decay
-    decay_params = [p for n, p in param_dict.items() if p.dim() >= 2]
-    # Biases and 1D normalization weights (LayerNorm/RMSNorm scale) do not decay
-    nodecay_params = [p for n, p in param_dict.items() if p.dim() < 2]
-
-    optim_groups = [
-        {"params": decay_params, "weight_decay": weight_decay},
-        {"params": nodecay_params, "weight_decay": 0.0},
-    ]
-
-    use_fused = fused and torch.cuda.is_available() and hasattr(torch.optim.AdamW, "fused")
-    extra_args = {"fused": True} if use_fused else {}
-
-    optimizer = torch.optim.AdamW(
-        optim_groups, lr=learning_rate, betas=betas, **extra_args
+    device_type = "cuda" if next(model.parameters()).is_cuda else "cpu"
+    optimizer, _ = build_adamw_optimizer(
+        model,
+        learning_rate=learning_rate,
+        weight_decay=weight_decay,
+        betas=betas,
+        fused=fused,
+        device_type=device_type,
     )
     return optimizer

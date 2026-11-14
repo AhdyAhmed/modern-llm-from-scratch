@@ -6,6 +6,7 @@ Modular aggregation of Phase 7 trainers distributed by day:
 - Day 33: src/training/trainer_phase7_day33.py (LoRATrainer for low-rank adapter optimization)
 - Day 34: src/training/trainer_phase7_day34.py (DPOTrainer for direct preference optimization)
 - Day 35: src/training/trainer_phase7_day35.py (GRPOTrainer for group relative policy optimization)
+- Day 36: src/training/trainer_phase7_day36.py (CapstoneBenchmarkRunner / TrainerPhase7Day36)
 """
 
 from src.training.trainer_phase7_day32 import (
@@ -31,6 +32,12 @@ from src.training.trainer_phase7_day35 import (
     Phase7GRPOTrainingConfig,
     TrainerPhase7Day35,
 )
+from src.training.trainer_phase7_day36 import (
+    CapstoneBenchmarkRunner,
+    CapstoneTrainer,
+    Phase7Day36Config,
+    TrainerPhase7Day36,
+)
 
 # Parity aliases across Phase 7
 Phase7TrainingConfig = SFTConfig
@@ -41,21 +48,26 @@ __all__ = [
     "Phase7TrainingConfig",
     "Phase7Day32Config",
     "TrainerPhase7",
+    "TrainerPhase7Day32",
     "SFTConfig",
     "SFTTrainer",
-    "TrainerPhase7Day32",
     "audit_moe_routing",
     # Day 33 LoRA
-    "LoRATrainer",
     "Phase7LoRATrainingConfig",
     "TrainerPhase7Day33",
     "TrainerPhase7LoRA",
+    "LoRATrainer",
     # Day 34 DPO
-    "DPOTrainer",
     "Phase7DPOTrainingConfig",
     "TrainerPhase7Day34",
+    "DPOTrainer",
     # Day 35 GRPO
-    "GRPOTrainer",
     "Phase7GRPOTrainingConfig",
     "TrainerPhase7Day35",
+    "GRPOTrainer",
+    # Day 36 Capstone
+    "Phase7Day36Config",
+    "TrainerPhase7Day36",
+    "CapstoneTrainer",
+    "CapstoneBenchmarkRunner",
 ]

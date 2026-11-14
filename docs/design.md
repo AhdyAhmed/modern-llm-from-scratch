@@ -289,8 +289,8 @@ To prevent code redundancy, eliminate copy-paste drift, and guarantee that earli
 | **Data Pipelines** | `src/data/base_dataset.py` | `src/data/phase1_data.py`, `phase2_data.py`, `phase7_data.py` | Memmap loading, causal offset slicing ($y = x[1:]$), padding collation; phase files implement dataset classes. |
 | **Post-Training** | `src/alignment/` | `src/alignment/dataset.py`, `trainer.py`, `lora.py`, `dpo.py` | Common SFT collator, prompt masking fixtures, LoRA wrappers, DPO loss formulation, and GRPO rollout framework. |
 | **Pre-Flight Audits** | `scripts/verify_common.py` | `scripts/verify_phase1.py` ... `scripts/verify_phase7.py`, `verify_phase7_day34.py` | Unified `run_check` and `execute_audit_suite`; each phase provides its self-contained pre-flight audit. |
-| **Master Audit** | `scripts/verify_all.py` | Aggregates all phase audits | Must pass 100% prior to any cloud GPU dispatch (16 master checks). |
-| **Unit Tests** | `tests/` | `tests/test_phase1_foundation.py` ... `test_phase7_day36_capstone.py` | Symmetrical test coverage across all 7 phases with zero test regression (195 unit tests). |
+| **Master Audit** | `scripts/verify_all.py` | Aggregates all phase audits | Must pass 100% prior to any cloud GPU dispatch (17 master checks). |
+| **Unit Tests** | `tests/` | `tests/test_phase1_foundation.py` ... `test_phase7_day36_capstone.py` | Symmetrical test coverage across all 7 phases with zero test regression (215 unit tests). |
 
 ### 7.2 Protocol for Future AI Assistants and Developers
 
@@ -352,3 +352,10 @@ Phase 7 defines the post-training alignment stack targeting the 42.8M parameter 
 - **Zero-Variance Cold Start Elimination**: When group rewards are uniform, raw sample variance drops to 0. A composite reward combining format shaping ($R_{\text{format}} \in \{0.0, 0.5, 0.8, 1.0\}$) and deterministic answer correctness ($R_{\text{acc}} \in \{0.0, 1.0\}$) guarantees active advantage updates across all training iterations.
 - **Degenerate Rollout Bounding**: Bounding `min_new_tokens=14` eliminates premature `<think><|endoftext|>` reward hacking and stabilizes completion lengths at $\sim 87\text{ tokens}$.
 - **Empirical Validation**: Achieved **`2.50%`** held-out validation Pass@1 accuracy (5.2% peak training accuracy) and **`82.5%`** format adherence on `openai/gsm8k` with **`3.82 PPL`** on TinyStories (confirming zero alignment tax).
+
+### 8.5 Capstone Multi-Track Qualification & Era-Spanning Showdown (Day 36)
+- **Model Lineage Registry & Checkpoint Provenance**: Standardizes provenance tracking across all 9 canonical models from Phase 2 through Phase 7 Day 35.
+- **Adaptive Dimension Reconciliation Across Eras**: Resolves architectural dimension variations between eras dynamically from checkpoint metadata and state dict shapes (`block_size`, `vocab_size`, `n_embd`, `expert_hidden_dim`) prior to model instantiation.
+- **Alignment Tax Auditor**: Enforces the contract $\Delta\text{PPL}_{\text{tax}} = \text{PPL}_{\text{post-align}} - \text{PPL}_{\text{pre-align}} \le +0.50$ relative to the 3.64 PPL anchor model, confirming zero catastrophic forgetting across SFT ($+0.05$), DPO ($+0.07$), and GRPO ($+0.18$).
+- **Standardized Multi-Track Evaluation Protocol**: Orchestrates side-by-side automated qualitative generation and scoring across 8 standardized prompts spanning Fluency, SFT, DPO, and Math tracks.
+- **Artifact Export & Leaderboard**: Formats and exports master CSV leaderboards (`capstone_leaderboard.csv`), structured evaluation summaries (`phase7_day36_capstone.md`), and full side-by-side completion catalogs (`phase7_day36_showdown_completions.md`).

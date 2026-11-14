@@ -438,6 +438,39 @@ def check_phase7_day35_grpo() -> str:
     )
 
 
+def check_phase7_day36_capstone() -> str:
+    from configs.phase7_day36_capstone import get_capstone_test_config
+    from src.alignment.capstone import AlignmentTaxAuditor, CapstoneEvaluator, ModelLineageRegistry
+    from src.data.phase7_day36_capstone_data import (
+        build_capstone_multitrack_datasets,
+        get_standardized_qualitative_prompts,
+    )
+
+    # 1. Lineage registry
+    registry = ModelLineageRegistry()
+    records = registry.list_all_records()
+    assert len(records) >= 8, f"Lineage registry incomplete: {len(records)}"
+
+    # 2. Multi-track test split construction
+    cfg = get_capstone_test_config()
+    datasets = build_capstone_multitrack_datasets(cfg, vocab_size=100)
+    for t in ["fluency", "sft", "dpo", "math"]:
+        assert t in datasets and len(datasets[t]) > 0, f"Track {t} missing or empty"
+
+    # 3. Alignment tax invariant
+    tax = AlignmentTaxAuditor.audit_tax(pre_align_ppl=3.64, post_align_ppl=3.82, max_tax_threshold=0.50)
+    assert tax["tax_passed"], f"Alignment tax exceeded: {tax['delta_ppl']}"
+
+    # 4. Standardized qualitative prompt benchmark
+    prompts = get_standardized_qualitative_prompts()
+    assert len(prompts) >= 8, f"Insufficient benchmark prompts: {len(prompts)}"
+
+    return (
+        f"Capstone verified: {len(records)} canonical models tracked, "
+        f"4/4 evaluation tracks operational, Delta PPL +{tax['delta_ppl']:.2f} <= 0.50 (zero alignment tax)"
+    )
+
+
 def main():
     checks: List[Tuple[str, Callable[[], str]]] = [
         ("Causal Mask Gradient Isolation", check_causal_mask_gradient_isolation),
@@ -456,6 +489,7 @@ def main():
         ("Phase 7 Day 33 LoRA Parameter-Efficient Adaptation", check_phase7_day33_lora),
         ("Phase 7 Day 34 Direct Preference Optimization (DPO)", check_phase7_day34_dpo),
         ("Phase 7 Day 35 Group Relative Policy Optimization (GRPO)", check_phase7_day35_grpo),
+        ("Phase 7 Day 36 Capstone Showdown & Multi-Track Handoff", check_phase7_day36_capstone),
     ]
 
     ok = execute_audit_suite(

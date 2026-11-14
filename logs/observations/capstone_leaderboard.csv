@@ -1,0 +1,10 @@
+phase_tag,era_name,total_params,trainable_params,trainable_pct,checkpoint_bytes,best_step,tokens_trained,primary_metric_name,primary_metric_value,base_val_ppl
+phase2_gpt2_baseline,Era 1: Baseline GPT-2,30018816,30018816,100.0,360291677,13000,212992000,val_loss,1.3903,4.02
+phase3_training_dynamics,Era 2: Flash SDPA & Fused AdamW,30018816,30018816,100.0,360292253,13000,212992000,val_loss,1.4218,4.14
+phase4_modern_dense,Era 3: Modern Frontier Dense,28741632,28741632,100.0,344986401,8666,212975616,val_loss,1.3308,3.78
+phase6_deepseek_moe,Era 4: Sparse DeepSeekMoE Pre-Train,42895104,42895104,100.0,515030911,8666,212975616,val_loss,1.2909,3.64
+phase7_sft_moe,Era 4 Post-Train: Full SFT,42757632,42757632,100.0,515028543,250,8105984,assistant_nll,1.3052,3.69
+phase7_lora_moe,Era 4 Post-Train: LoRA Adapter,42895104,61440,0.143,254577,250,8105984,assistant_nll,1.4469,4.25
+phase7_dpo_moe,Era 4 Post-Train: Direct Preference (DPO),42757632,42757632,100.0,515031167,150,3375000,dpo_loss,1.2621047289940179e-06,3.71
+phase7_advanced_math_sft_moe,Era 4 Post-Train: CoT SFT Warmup,42757632,42757632,100.0,515031039,425,4500000,val_loss,2.09,8.08
+phase7_grpo_moe,Era 4 Post-Train: Pure GRPO Reasoning,42757632,42757632,100.0,515031039,75,1920000,pass@1_accuracy,0.025,3.82

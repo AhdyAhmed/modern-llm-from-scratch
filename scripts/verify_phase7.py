@@ -6,8 +6,9 @@ Dispatches pre-flight checks across Phase 7 days:
 - Day 33: scripts/verify_phase7_day33.py (Low-Rank Adaptation / LoRA)
 - Day 34: scripts/verify_phase7_day34.py (Direct Preference Optimization / DPO)
 - Day 35: scripts/verify_phase7_day35.py (Group Relative Policy Optimization / GRPO)
+- Day 36: scripts/verify_phase7_day36.py (Capstone Showdown & Multi-Track Handoff)
 
-Supports running individual days via `--day 32`, `--day 33`, `--day 34`, or `--day 35`, or all active days by default.
+Supports running individual days via `--day 32`, `--day 33`, `--day 34`, `--day 35`, or `--day 36`, or all active days by default.
 """
 
 import argparse
@@ -24,6 +25,7 @@ from scripts.verify_phase7_day32 import Phase7Day32Verifier
 from scripts.verify_phase7_day33 import Phase7Day33Verifier
 from scripts.verify_phase7_day34 import Phase7Day34Verifier
 from scripts.verify_phase7_day35 import Phase7Day35Verifier
+from scripts.verify_phase7_day36 import Phase7Day36Verifier
 
 # Backward compatibility alias
 Phase7Verifier = Phase7Day32Verifier
@@ -52,12 +54,17 @@ def run_phase7_checks(day: Optional[int] = None) -> bool:
         p35 = v35.verify_all()
         all_passed = all_passed and p35
 
+    if day == 36 or day is None:
+        v36 = Phase7Day36Verifier()
+        p36 = v36.verify_all()
+        all_passed = all_passed and p36
+
     return all_passed
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Phase 7 Pre-Flight Verification Suite")
-    parser.add_argument("--day", type=int, choices=[32, 33, 34, 35], default=None, help="Specific Day to verify (32, 33, 34, or 35)")
+    parser.add_argument("--day", type=int, choices=[32, 33, 34, 35, 36], default=None, help="Specific Day to verify (32, 33, 34, 35, or 36)")
     args = parser.parse_args()
 
     success = run_phase7_checks(args.day)

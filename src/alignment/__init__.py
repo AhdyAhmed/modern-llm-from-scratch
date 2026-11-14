@@ -2,8 +2,7 @@
 Phase 7 Alignment & Post-Training Subsystem (src/alignment)
 
 Exposes structured SFT datasets, assistant prompt loss masking,
-Low-Rank Adaptation (LoRA), Direct Preference Optimization (DPO),
-and Group Relative Policy Optimization (GRPO) modules.
+Low-Rank Adaptation (LoRA), and trainer modules.
 """
 
 from src.alignment.dataset import (
@@ -30,6 +29,11 @@ from src.alignment.trainer import SFTConfig, SFTTrainer, audit_moe_routing
 from configs.phase7_day33_lora import Phase7LoRAConfig, get_lora_sweep_configs
 from configs.phase7_day34_dpo import Phase7DPOConfig
 from configs.phase7_day35_grpo import Phase7GRPOConfig
+from configs.phase7_day36_capstone import (
+    Phase7CapstoneConfig,
+    get_capstone_default_config,
+    get_capstone_test_config,
+)
 from src.alignment.dpo import (
     DPOExample,
     compute_completion_logps,
@@ -46,6 +50,18 @@ from src.alignment.grpo import (
     get_hand_checked_grpo_fixture,
     grpo_loss,
     verify_numeric_answer,
+)
+from src.alignment.capstone import (
+    AlignmentTaxAuditor,
+    CapstoneEvaluator,
+    CapstoneScorecard,
+    ModelArtifactRecord,
+    ModelLineageRegistry,
+)
+from src.data.phase7_day36_capstone_data import (
+    QualitativePromptItem,
+    build_capstone_multitrack_datasets,
+    get_standardized_qualitative_prompts,
 )
 
 __all__ = [
@@ -89,4 +105,16 @@ __all__ = [
     "compute_token_logps",
     "grpo_loss",
     "get_hand_checked_grpo_fixture",
+    # Day 36 Capstone
+    "Phase7CapstoneConfig",
+    "get_capstone_default_config",
+    "get_capstone_test_config",
+    "ModelArtifactRecord",
+    "ModelLineageRegistry",
+    "CapstoneEvaluator",
+    "AlignmentTaxAuditor",
+    "CapstoneScorecard",
+    "QualitativePromptItem",
+    "build_capstone_multitrack_datasets",
+    "get_standardized_qualitative_prompts",
 ]

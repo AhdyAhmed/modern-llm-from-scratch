@@ -54,7 +54,7 @@ def make_mock_gpu_props(name: str, memory_gb: float):
     [
         (80.0, "Tier 1", 256, 1),
         (40.0, "Tier 2", 128, 1),
-        (24.0, "Tier 3", 96, 1),
+        (24.0, "Tier 3", 64, 1),
         (16.0, "Tier 4", 64, 1),
         (10.0, "Tier 5", 32, 2),
     ],
@@ -75,9 +75,9 @@ def test_workload_scaling_across_families():
     with patch("torch.cuda.is_available", return_value=True), patch(
         "torch.cuda.get_device_properties", return_value=make_mock_gpu_props("NVIDIA L4", 24.0)
     ):
-        # 1. Standard dense (bf16)
+        # 1. Standard dense (bf16: safe 64 micro_batch on L4)
         dense = get_adaptive_vram_config("cuda:0", model_family="dense", precision="bf16")
-        assert dense["micro_batch_size"] == 96
+        assert dense["micro_batch_size"] == 64
 
         # 2. FP32 baseline (takes more activation RAM -> 64 micro_batch)
         fp32 = get_adaptive_vram_config("cuda:0", model_family="dense_fp32", precision="fp32")
@@ -90,6 +90,10 @@ def test_workload_scaling_across_families():
         # 4. SFT (prompt-completion sequences: tuned to 64 for ~19GB L4 saturation)
         sft = get_adaptive_vram_config("cuda:0", model_family="sft")
         assert sft["micro_batch_size"] == 64
+
+        # 5. LoRA (tuned to 64 micro_batch to safely run on 24GB L4)
+        lora = get_adaptive_vram_config("cuda:0", model_family="lora")
+        assert lora["micro_batch_size"] == 64
 
         # 5. DPO (chosen + rejected completions simultaneously -> 24 micro_batch)
         dpo = get_adaptive_vram_config("cuda:0", model_family="dpo")

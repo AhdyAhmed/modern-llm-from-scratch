@@ -1,33 +1,43 @@
 """
-Phase 7 Alignment Trainer (src/training/trainer_phase7.py)
+Phase 7 Alignment Trainer Hub (src/training/trainer_phase7.py)
 
-Provides architectural parity with earlier pre-training trainers:
-- TrainerPhase3 (src/training/trainer_phase3.py)
-- TrainerPhase4 (src/training/trainer_phase4.py)
-- TrainerPhase6 (src/training/trainer_phase6.py)
-- TrainerPhase7 (src/training/trainer_phase7.py)
-
-Exposes `TrainerPhase7` and `Phase7TrainingConfig`, wrapping the post-training
-alignment subsystem in `src/alignment/trainer.py` (supporting prompt loss masking,
-assistant supervision, held-out evaluation, and MoE routing audits).
+Modular aggregation of Phase 7 trainers distributed by day:
+- Day 32: src/training/trainer_phase7_day32.py (SFTTrainer for full SFT with prompt masking)
+- Day 33: src/training/trainer_phase7_day33.py (LoRATrainer for low-rank adapter optimization)
+- Day 34: (Planned) DPOTrainer
+- Day 35: (Planned) GRPOTrainer
 """
 
-from typing import Any, Dict, List, Optional, Union
-import torch
-import torch.nn as nn
-from torch.utils.data import DataLoader
+from src.training.trainer_phase7_day32 import (
+    Phase7Day32Config,
+    SFTConfig,
+    SFTTrainer,
+    TrainerPhase7Day32,
+    audit_moe_routing,
+)
+from src.training.trainer_phase7_day33 import (
+    LoRATrainer,
+    Phase7LoRATrainingConfig,
+    TrainerPhase7Day33,
+    TrainerPhase7LoRA,
+)
 
-from src.alignment.dataset import PromptTemplate, SFTDataset, SFTExample
-from src.alignment.trainer import SFTConfig, SFTTrainer, audit_moe_routing
-
-# Parity aliases across all training phases
+# Parity aliases across Phase 7
 Phase7TrainingConfig = SFTConfig
 TrainerPhase7 = SFTTrainer
 
 __all__ = [
+    # Day 32 SFT
     "Phase7TrainingConfig",
+    "Phase7Day32Config",
     "TrainerPhase7",
+    "TrainerPhase7Day32",
     "SFTConfig",
     "SFTTrainer",
     "audit_moe_routing",
+    # Day 33 LoRA
+    "Phase7LoRATrainingConfig",
+    "TrainerPhase7Day33",
+    "TrainerPhase7LoRA",
+    "LoRATrainer",
 ]

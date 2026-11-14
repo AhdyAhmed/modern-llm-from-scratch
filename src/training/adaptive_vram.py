@@ -50,7 +50,7 @@ def get_adaptive_vram_config(
     Hardware Tiers (for standard 30M dense model with AMP):
     - Tier 1 (>= 70GB, e.g. A100-80GB, H100):  micro_batch = 256 (65,536 tok/step, 3,250 steps)
     - Tier 2 (>= 35GB, e.g. A100-40GB):        micro_batch = 128 (32,768 tok/step, 6,500 steps)
-    - Tier 3 (>= 20GB, e.g. L4 24GB, RTX 4090): micro_batch = 96  (24,576 tok/step, 8,666 steps)
+    - Tier 3 (>= 20GB, e.g. L4 24GB, RTX 4090): micro_batch = 64  (safe ceiling on 24GB VRAM preventing OOM, tested on L4)
     - Tier 4 (>= 14GB, e.g. T4 16GB, V100 16GB): micro_batch = 64  (16,384 tok/step, 13,000 steps)
     - Tier 5 (< 14GB, e.g. 8GB - 12GB GPUs):   micro_batch = 32, grad_accum = 2 (16,384 tok/step)
     - CPU:                                     micro_batch = 16, grad_accum = 1
@@ -76,7 +76,7 @@ def get_adaptive_vram_config(
             default_micro_batch, default_grad_accum = 64, 2
         elif fam == "grpo":
             default_micro_batch, default_grad_accum = 16, 2
-        elif fam == "sft":
+        elif fam in ("sft", "lora"):
             default_micro_batch, default_grad_accum = 128, 1
         else:  # dense
             default_micro_batch, default_grad_accum = 256, 1
@@ -91,7 +91,7 @@ def get_adaptive_vram_config(
             default_micro_batch, default_grad_accum = 32, 2
         elif fam == "grpo":
             default_micro_batch, default_grad_accum = 8, 2
-        elif fam == "sft":
+        elif fam in ("sft", "lora"):
             default_micro_batch, default_grad_accum = 96, 2
         else:
             default_micro_batch, default_grad_accum = 128, 1
@@ -106,10 +106,10 @@ def get_adaptive_vram_config(
             default_micro_batch, default_grad_accum = 24, 2
         elif fam == "grpo":
             default_micro_batch, default_grad_accum = 6, 2
-        elif fam == "sft":
+        elif fam in ("sft", "lora"):
             default_micro_batch, default_grad_accum = 64, 2
         else:
-            default_micro_batch, default_grad_accum = 96, 1
+            default_micro_batch, default_grad_accum = 64, 1
 
     elif total_vram_gb >= 14.0:
         tier_label = "Tier 4 (>=14GB: T4 16GB / V100 16GB)"
@@ -121,7 +121,7 @@ def get_adaptive_vram_config(
             default_micro_batch, default_grad_accum = 16, 4
         elif fam == "grpo":
             default_micro_batch, default_grad_accum = 4, 4
-        elif fam == "sft":
+        elif fam in ("sft", "lora"):
             default_micro_batch, default_grad_accum = 32, 2
         else:
             default_micro_batch, default_grad_accum = 64, 1
@@ -136,7 +136,7 @@ def get_adaptive_vram_config(
             default_micro_batch, default_grad_accum = 8, 4
         elif fam == "grpo":
             default_micro_batch, default_grad_accum = 2, 4
-        elif fam == "sft":
+        elif fam in ("sft", "lora"):
             default_micro_batch, default_grad_accum = 16, 4
         else:
             default_micro_batch, default_grad_accum = 32, 2

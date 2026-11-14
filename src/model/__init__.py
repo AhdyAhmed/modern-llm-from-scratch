@@ -49,6 +49,7 @@ from src.model.transformer import (
     Phase4GPTModel,
     Phase5InferenceModel,
     Phase6MoEModel,
+    Phase7LoRAModel,
     Phase7SFTModel,
 )
 
@@ -83,4 +84,7 @@ __all__ = [
     "MoEBudgetResult",
     "GPTBlock",
     "GPTModel",
+    "Phase6MoEModel",
+    "Phase7SFTModel",
+    "Phase7LoRAModel",
 ]

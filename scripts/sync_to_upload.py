@@ -78,6 +78,44 @@ def pull_logs_from_upload(local_root: Path, upload_root: Path) -> int:
     return pulled
 
 
+def pull_cache_from_upload(local_root: Path, upload_root: Path) -> int:
+    """Pulls lightweight structured dataset caches (JSON) from Drive upload folder to local."""
+    local_root = local_root.resolve()
+    upload_root = upload_root.resolve()
+    upload_cache = upload_root / "data_cache"
+    local_cache = local_root / "data_cache"
+    if not upload_cache.exists():
+        return 0
+    local_cache.mkdir(parents=True, exist_ok=True)
+    pulled = 0
+    for json_file in upload_cache.rglob("*.json"):
+        rel = json_file.relative_to(upload_cache)
+        dest = local_cache / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(json_file, dest)
+        pulled += 1
+    return pulled
+
+
+def sync_cache_to_upload(local_root: Path, upload_root: Path) -> int:
+    """Syncs local lightweight structured dataset caches (JSON) to Drive upload folder."""
+    local_root = local_root.resolve()
+    upload_root = upload_root.resolve()
+    local_cache = local_root / "data_cache"
+    upload_cache = upload_root / "data_cache"
+    if not local_cache.exists():
+        return 0
+    upload_cache.mkdir(parents=True, exist_ok=True)
+    synced = 0
+    for json_file in local_cache.rglob("*.json"):
+        rel = json_file.relative_to(local_cache)
+        dest = upload_cache / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(json_file, dest)
+        synced += 1
+    return synced
+
+
 if __name__ == "__main__":
     default_local, default_upload = resolve_default_paths()
 
@@ -87,11 +125,23 @@ if __name__ == "__main__":
     parser.add_argument(
         "--pull-logs", action="store_true", help="Pull Colab observation logs back to local folder"
     )
+    parser.add_argument(
+        "--pull-cache", action="store_true", help="Pull cached datasets from Drive upload folder to local"
+    )
+    parser.add_argument(
+        "--sync-cache", action="store_true", help="Push local structured dataset cache to Drive upload folder"
+    )
     args = parser.parse_args()
 
     if args.pull_logs:
         n_logs = pull_logs_from_upload(args.local_dir, args.upload_dir)
         print(f"Pulled {n_logs} observation log(s) from {args.upload_dir} to {args.local_dir}.")
+    elif args.pull_cache:
+        n_cache = pull_cache_from_upload(args.local_dir, args.upload_dir)
+        print(f"Pulled {n_cache} cached dataset file(s) from {args.upload_dir} to {args.local_dir}.")
+    elif args.sync_cache:
+        n_cache = sync_cache_to_upload(args.local_dir, args.upload_dir)
+        print(f"Synced {n_cache} cached dataset file(s) from {args.local_dir} to {args.upload_dir}.")
     else:
         n_files = sync_code_to_upload(args.local_dir, args.upload_dir)
         print(f"Synced {n_files} lightweight source/doc file(s) to {args.upload_dir}.")

@@ -1,7 +1,8 @@
 """
 Phase 7 Alignment & Post-Training Subsystem (src/alignment)
 
-Exposes structured SFT datasets, assistant prompt loss masking, and trainer modules.
+Exposes structured SFT datasets, assistant prompt loss masking,
+Low-Rank Adaptation (LoRA), and trainer modules.
 """
 
 from src.alignment.dataset import (
@@ -14,9 +15,21 @@ from src.alignment.dataset import (
     load_tinystories_instruct_dataset,
     prepare_sft_pair,
 )
+from src.alignment.lora import (
+    LoRALinear,
+    apply_lora_to_model,
+    count_trainable_parameters,
+    get_lora_state_dict,
+    load_lora_adapter,
+    merge_lora_weights,
+    save_lora_adapter,
+    unmerge_lora_weights,
+)
 from src.alignment.trainer import SFTConfig, SFTTrainer, audit_moe_routing
+from configs.phase7_day33_lora import Phase7LoRAConfig, get_lora_sweep_configs
 
 __all__ = [
+    # Day 32 SFT
     "SFTExample",
     "PromptTemplate",
     "prepare_sft_pair",
@@ -28,4 +41,15 @@ __all__ = [
     "SFTConfig",
     "SFTTrainer",
     "audit_moe_routing",
+    # Day 33 LoRA
+    "LoRALinear",
+    "Phase7LoRAConfig",
+    "get_lora_sweep_configs",
+    "apply_lora_to_model",
+    "count_trainable_parameters",
+    "get_lora_state_dict",
+    "save_lora_adapter",
+    "load_lora_adapter",
+    "merge_lora_weights",
+    "unmerge_lora_weights",
 ]

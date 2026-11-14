@@ -1,0 +1,391 @@
+**************** CELL 5 ****************
+
+Applying LoRA (rank=8, alpha=16.0, targets=['q_proj', 'v_proj'])...
+===========================================================================
+   LoRA PARAMETER AUDIT ON SPARSE DEEPSEEK-MOE
+===========================================================================
+Total Model Parameters:     42,956,544
+Trainable LoRA Parameters:  61,440
+Trainable Fraction:         0.1430% (< 2.0% ceiling)
+Adapted Layers Count:       12
+===========================================================================
+
+--- Pre-LoRA Routing Health Audit (100 Sequences) ---
+Layer 1 | Entropy: 2.0624 / 2.0794 | Expert Loads: [0.11, 0.155, 0.11, 0.114, 0.112, 0.175, 0.107, 0.115]
+Layer 2 | Entropy: 2.0583 / 2.0794 | Expert Loads: [0.12, 0.108, 0.109, 0.173, 0.119, 0.098, 0.166, 0.108]
+Layer 3 | Entropy: 2.0693 / 2.0794 | Expert Loads: [0.123, 0.165, 0.138, 0.108, 0.105, 0.113, 0.121, 0.126]
+Layer 4 | Entropy: 2.0461 / 2.0794 | Expert Loads: [0.108, 0.123, 0.176, 0.085, 0.163, 0.144, 0.122, 0.08]
+Layer 5 | Entropy: 2.0295 / 2.0794 | Expert Loads: [0.1, 0.107, 0.11, 0.113, 0.186, 0.107, 0.077, 0.2]
+Layer 6 | Entropy: 2.0547 / 2.0794 | Expert Loads: [0.146, 0.122, 0.126, 0.189, 0.092, 0.112, 0.112, 0.101]
+
+**************** CELL 6 ****************
+
+============================================================================
+>>> ADAPTIVE HARDWARE VRAM POLICY: NVIDIA L4 (22.03 GB) | Tier 3 (>=20GB: L4 24GB / RTX 4090 / A5000)
+  - Workload / Model Family: LORA (Precision: BF16)
+  - Micro-Batch Size:        64 sequences
+  - Gradient Accumulation:   2 step(s)
+  - Effective Tokens / Step: 32,768 tokens/step
+  - Target Training Steps:   6,500 steps (212,992,000 total tokens)
+============================================================================
+Starting LoRA parameter-efficient fine-tuning...
+========================================================================================
+>>> STARTING PHASE 7 SUPERVISED FINE-TUNING (SFT)
+  - Target Phase Tag:       phase7_lora_moe
+  - Base Model Dependency:  phase6_deepseek_moe
+  - Train Dataset Size:     5,000 examples
+  - Micro-Batch Size:       64 sequences
+  - Grad Accumulation:      2 steps (Effective Batch: 128 seqs)
+  - Effective Step Tokens:  32,768 tokens/step
+  - Optimization Steps:     250
+  - Learning Rate:          2.00e-04
+  - Observability Cadence:  Step Telemetry every 5 steps | Eval every 25 steps
+  - Compute Device:         cuda
+========================================================================================
+
+Evaluating pre-SFT held-out baseline...
+--> Pre-SFT Baseline Val Assistant NLL: 1.8514 (PPL: 6.37)
+----------------------------------------------------------------------------------------
+Step 001/250 | Train Loss: 1.8906 | LR: 2.00e-04 | Speed: 28,364 tok/s (110.8 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 01s | ETA: 04m 47s
+Step 005/250 | Train Loss: 1.8919 | LR: 2.00e-04 | Speed: 34,931 tok/s (136.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 04s | ETA: 04m 00s
+Step 010/250 | Train Loss: 1.8886 | LR: 2.00e-04 | Speed: 34,742 tok/s (135.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 09s | ETA: 03m 50s
+Step 015/250 | Train Loss: 1.8236 | LR: 2.00e-04 | Speed: 34,596 tok/s (135.1 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 14s | ETA: 03m 44s
+Step 020/250 | Train Loss: 1.8873 | LR: 2.00e-04 | Speed: 34,566 tok/s (135.0 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 19s | ETA: 03m 39s
+Step 025/250 | Train Loss: 1.8452 | LR: 2.00e-04 | Speed: 34,476 tok/s (134.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 23s | ETA: 03m 34s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 025/250] Val Assistant NLL: 1.7832 (PPL: 5.95) | Train Loss: 1.9004 | Samples Seen: 3,200 | Elapsed: 00m 25s
+    ⭐ [NEW BEST MODEL] Val NLL improved from inf -> 1.7832!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 030/250 | Train Loss: 1.8606 | LR: 2.00e-04 | Speed: 23,588 tok/s (92.1 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 30s | ETA: 03m 45s
+Step 035/250 | Train Loss: 1.8173 | LR: 2.00e-04 | Speed: 34,299 tok/s (134.0 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 35s | ETA: 03m 38s
+Step 040/250 | Train Loss: 1.8075 | LR: 2.00e-04 | Speed: 34,004 tok/s (132.8 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 39s | ETA: 03m 29s
+Step 045/250 | Train Loss: 1.8523 | LR: 2.00e-04 | Speed: 34,111 tok/s (133.2 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 44s | ETA: 03m 23s
+Step 050/250 | Train Loss: 1.7630 | LR: 2.00e-04 | Speed: 34,180 tok/s (133.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 49s | ETA: 03m 18s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 050/250] Val Assistant NLL: 1.6747 (PPL: 5.34) | Train Loss: 1.7991 | Samples Seen: 6,344 | Elapsed: 00m 51s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.7832 -> 1.6747!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 055/250 | Train Loss: 1.6710 | LR: 2.00e-04 | Speed: 23,508 tok/s (91.8 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 00m 56s | ETA: 03m 20s
+Step 060/250 | Train Loss: 1.7552 | LR: 2.00e-04 | Speed: 33,901 tok/s (132.4 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 01s | ETA: 03m 14s
+Step 065/250 | Train Loss: 1.7291 | LR: 2.00e-04 | Speed: 33,955 tok/s (132.6 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 06s | ETA: 03m 08s
+Step 070/250 | Train Loss: 1.6386 | LR: 2.00e-04 | Speed: 33,738 tok/s (131.8 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 11s | ETA: 03m 02s
+Step 075/250 | Train Loss: 1.6269 | LR: 2.00e-04 | Speed: 33,463 tok/s (130.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 15s | ETA: 02m 57s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 075/250] Val Assistant NLL: 1.5930 (PPL: 4.92) | Train Loss: 1.7042 | Samples Seen: 9,544 | Elapsed: 01m 17s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.6747 -> 1.5930!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 080/250 | Train Loss: 1.7067 | LR: 2.00e-04 | Speed: 22,369 tok/s (87.4 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 22s | ETA: 02m 55s
+Step 085/250 | Train Loss: 1.6594 | LR: 2.00e-04 | Speed: 33,440 tok/s (130.6 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 27s | ETA: 02m 49s
+Step 090/250 | Train Loss: 1.6883 | LR: 2.00e-04 | Speed: 33,261 tok/s (129.9 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 32s | ETA: 02m 44s
+Step 095/250 | Train Loss: 1.6745 | LR: 2.00e-04 | Speed: 33,317 tok/s (130.1 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 37s | ETA: 02m 38s
+Step 100/250 | Train Loss: 1.6349 | LR: 2.00e-04 | Speed: 33,367 tok/s (130.3 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 42s | ETA: 02m 33s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 100/250] Val Assistant NLL: 1.5533 (PPL: 4.73) | Train Loss: 1.6597 | Samples Seen: 12,688 | Elapsed: 01m 43s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.5930 -> 1.5533!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 105/250 | Train Loss: 1.5639 | LR: 2.00e-04 | Speed: 23,110 tok/s (90.3 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 49s | ETA: 02m 31s
+Step 110/250 | Train Loss: 1.5970 | LR: 2.00e-04 | Speed: 33,546 tok/s (131.0 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 54s | ETA: 02m 25s
+Step 115/250 | Train Loss: 1.5354 | LR: 2.00e-04 | Speed: 33,448 tok/s (130.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 01m 59s | ETA: 02m 19s
+Step 120/250 | Train Loss: 1.6791 | LR: 2.00e-04 | Speed: 33,144 tok/s (129.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 03s | ETA: 02m 13s
+Step 125/250 | Train Loss: 1.6284 | LR: 2.00e-04 | Speed: 33,444 tok/s (130.6 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 08s | ETA: 02m 08s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 125/250] Val Assistant NLL: 1.5259 (PPL: 4.60) | Train Loss: 1.6100 | Samples Seen: 15,832 | Elapsed: 02m 10s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.5533 -> 1.5259!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 130/250 | Train Loss: 1.6217 | LR: 2.00e-04 | Speed: 23,156 tok/s (90.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 15s | ETA: 02m 05s
+Step 135/250 | Train Loss: 1.5850 | LR: 2.00e-04 | Speed: 33,511 tok/s (130.9 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 20s | ETA: 01m 59s
+Step 140/250 | Train Loss: 1.5424 | LR: 2.00e-04 | Speed: 33,514 tok/s (130.9 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 25s | ETA: 01m 54s
+Step 145/250 | Train Loss: 1.5922 | LR: 2.00e-04 | Speed: 33,620 tok/s (131.3 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 30s | ETA: 01m 48s
+Step 150/250 | Train Loss: 1.5712 | LR: 2.00e-04 | Speed: 33,607 tok/s (131.3 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 35s | ETA: 01m 43s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 150/250] Val Assistant NLL: 1.5024 (PPL: 4.49) | Train Loss: 1.5859 | Samples Seen: 19,032 | Elapsed: 02m 36s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.5259 -> 1.5024!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 155/250 | Train Loss: 1.6817 | LR: 2.00e-04 | Speed: 23,359 tok/s (91.2 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 42s | ETA: 01m 39s
+Step 160/250 | Train Loss: 1.5770 | LR: 2.00e-04 | Speed: 33,312 tok/s (130.1 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 46s | ETA: 01m 33s
+Step 165/250 | Train Loss: 1.6459 | LR: 2.00e-04 | Speed: 33,425 tok/s (130.6 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 51s | ETA: 01m 28s
+Step 170/250 | Train Loss: 1.5312 | LR: 2.00e-04 | Speed: 33,467 tok/s (130.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 02m 56s | ETA: 01m 23s
+Step 175/250 | Train Loss: 1.5837 | LR: 2.00e-04 | Speed: 33,413 tok/s (130.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 01s | ETA: 01m 17s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 175/250] Val Assistant NLL: 1.4842 (PPL: 4.41) | Train Loss: 1.5774 | Samples Seen: 22,176 | Elapsed: 03m 03s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.5024 -> 1.4842!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 180/250 | Train Loss: 1.5759 | LR: 2.00e-04 | Speed: 23,223 tok/s (90.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 08s | ETA: 01m 13s
+Step 185/250 | Train Loss: 1.4642 | LR: 2.00e-04 | Speed: 33,419 tok/s (130.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 13s | ETA: 01m 07s
+Step 190/250 | Train Loss: 1.5755 | LR: 2.00e-04 | Speed: 33,380 tok/s (130.4 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 18s | ETA: 01m 02s
+Step 195/250 | Train Loss: 1.5704 | LR: 2.00e-04 | Speed: 33,399 tok/s (130.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 23s | ETA: 00m 57s
+Step 200/250 | Train Loss: 1.6403 | LR: 2.00e-04 | Speed: 33,185 tok/s (129.6 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 27s | ETA: 00m 51s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 200/250] Val Assistant NLL: 1.4694 (PPL: 4.35) | Train Loss: 1.5503 | Samples Seen: 25,320 | Elapsed: 03m 29s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.4842 -> 1.4694!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 205/250 | Train Loss: 1.5139 | LR: 2.00e-04 | Speed: 21,971 tok/s (85.8 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 35s | ETA: 00m 47s
+Step 210/250 | Train Loss: 1.5449 | LR: 2.00e-04 | Speed: 33,530 tok/s (131.0 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 40s | ETA: 00m 41s
+Step 215/250 | Train Loss: 1.5391 | LR: 2.00e-04 | Speed: 33,474 tok/s (130.8 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 44s | ETA: 00m 36s
+Step 220/250 | Train Loss: 1.5758 | LR: 2.00e-04 | Speed: 33,451 tok/s (130.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 49s | ETA: 00m 31s
+Step 225/250 | Train Loss: 1.5335 | LR: 2.00e-04 | Speed: 33,449 tok/s (130.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 03m 54s | ETA: 00m 26s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 225/250] Val Assistant NLL: 1.4568 (PPL: 4.29) | Train Loss: 1.5441 | Samples Seen: 28,520 | Elapsed: 03m 56s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.4694 -> 1.4568!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+Step 230/250 | Train Loss: 1.5449 | LR: 2.00e-04 | Speed: 23,166 tok/s (90.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 04m 01s | ETA: 00m 21s
+Step 235/250 | Train Loss: 1.5173 | LR: 2.00e-04 | Speed: 33,395 tok/s (130.5 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 04m 06s | ETA: 00m 15s
+Step 240/250 | Train Loss: 1.4372 | LR: 2.00e-04 | Speed: 33,198 tok/s (129.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 04m 11s | ETA: 00m 10s
+Step 245/250 | Train Loss: 1.5757 | LR: 2.00e-04 | Speed: 33,395 tok/s (130.4 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 04m 16s | ETA: 00m 05s
+Step 250/250 | Train Loss: 1.4810 | LR: 2.00e-04 | Speed: 33,450 tok/s (130.7 seq/s) | VRAM: 3.25/22.03 GB (14.7% | Peak: 15.54GB) | Elapsed: 04m 21s | ETA: 00m 00s
+
+----------------------------------------------------------------------------------------
+--> [EVAL @ Step 250/250] Val Assistant NLL: 1.4469 (PPL: 4.25) | Train Loss: 1.5079 | Samples Seen: 31,664 | Elapsed: 04m 22s
+    ⭐ [NEW BEST MODEL] Val NLL improved from 1.4568 -> 1.4469!
+       Checkpoint saved to: checkpoints/phase7_lora_moe/best/best_model.pt
+----------------------------------------------------------------------------------------
+
+
+========================================================================================
+[OK] Phase 7 SFT Training Completed Successfully in 04m 23s (263.2s)!
+  - Total Optimization Steps:     250
+  - Total Samples Trained:        31,664
+  - Total Tokens Processed:       8,105,984
+  - Overall Average Throughput:   30,802 tok/s (120.3 seq/s)
+  - Peak VRAM Allocation:         15.54 GB / 22.03 GB (70.5%) | Reserved: 19.44 GB
+  - Pre-SFT Baseline Val NLL:     1.8514 (PPL: 6.37)
+  - Final Best Val Assistant NLL:   1.4469 (PPL: 4.25)
+  - Best Checkpoint Preserved:    checkpoints/phase7_lora_moe/best/best_model.pt
+========================================================================================
+
+
+**************** CELL 7 ****************
+
+===========================================================================
+   DEEPSEEK-MOE ROUTING HEALTH AUDIT: PRE-LoRA vs. POST-LoRA
+===========================================================================
+Layer  | Pre Entropy  | Post Entropy | Delta    | Expert Loads (Post-LoRA)      
+---------------------------------------------------------------------------
+1      | 2.0624       | 2.0581       | -0.0043  | [0.111, 0.103, 0.11, 0.163, 0.12, 0.177, 0.105, 0.111]
+2      | 2.0583       | 2.0560       | -0.0023  | [0.109, 0.108, 0.163, 0.179, 0.128, 0.097, 0.107, 0.109]
+3      | 2.0693       | 2.0587       | -0.0106  | [0.112, 0.13, 0.11, 0.098, 0.103, 0.17, 0.165, 0.112]
+4      | 2.0461       | 2.0575       | +0.0114  | [0.119, 0.115, 0.174, 0.09, 0.163, 0.119, 0.117, 0.105]
+5      | 2.0295       | 2.0517       | +0.0222  | [0.135, 0.108, 0.11, 0.109, 0.173, 0.112, 0.084, 0.17]
+6      | 2.0547       | 2.0654       | +0.0107  | [0.105, 0.117, 0.167, 0.147, 0.103, 0.106, 0.133, 0.122]
+
+[OK] Saved lightweight LoRA adapter: /content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/checkpoints/phase7_lora_moe/best/lora_adapter.pt (248.6 KB < 2 MB!)
+[OK] Merged 12 LoRA layers into base weights for zero-overhead inference!
+
+**************** CELL 8 ****************
+
+===========================================================================
+   SHOWDOWN: BASE MOE vs. FULL SFT (DAY 32) vs. LoRA ADAPTER (DAY 33)
+===========================================================================
+
+===========================================================================
+[PROMPT 01]
+Features: Dialogue
+Words: friend, share, toys
+Summary: Two children learn to share their toys and have fun playing together.
+Story:
+
+------------------------------ BASE MODEL (Phase 6 Pre-Trained) ------------------------------
+Mama:
+Mama:
+Mama: “Come over here, I have a surprise for you.”
+Mama: “Let's go and find out what it is.”
+They slowly walked to the door and saw a big box with a red ribbon. They opened it and found a new toy inside. 
+Mama: “This is for you. I got it!”
+Mama smiled and hugged her little girl. “Thank you, my sweet girl. I love it!”
+<|endoftext|>
+Once upon a time, there was a little girl named Sue. Sue loved to play with her toys. One day, she found a big book called a novel. The novel had many pictures of animals on it. Sue wanted to read the novel, but she didn't know how to read it.
+Sue asked her mom, "Mom, can you teach me to read
+
+------------------------------ LoRA ADAPTED (Phase 7 Day 33, r=8) ------------------------------
+Once upon a time, there was a little girl named Lucy. She had a toy bear named Teddy. Teddy was a big, red bear with a red bow on his hair. Lucy loved Teddy very much. They played together every day.
+
+One day, Lucy wanted to share her toys with Teddy. She took a toy bear from the shelf and gave Teddy to Teddy. Teddy was so happy to have a new toy to play with. He gave Lucy a big hug and said, "Thank you, Lucy, for sharing your toys with me."
+
+Lucy was happy to share her toys with Teddy. She learned that sharing and being kind to others makes everyone happy. From that day on, Lucy always shared her toys with Teddy and Teddy, and they all played together happily ever after. And they lived happily ever after.
+
+<|endoftext|>
+Once upon a time, there was a little girl named Lucy. She loved to play with her toys and
+
+===========================================================================
+[PROMPT 02]
+Features: MoralValue
+Words: honest, truth, vase
+Summary: A boy accidentally breaks a vase and tells his mother the truth.
+Story:
+
+------------------------------ BASE MODEL (Phase 6 Pre-Trained) ------------------------------
+"Oh no! I'm sorry, Mommy. I broke a vase!"
+His mother smiled and said: "It's okay, honey. We all make mistakes. We can fix it together."
+So they worked together to fix the vase. After that, they were both very happy. They had fixed the vase and it looked much better.
+<|endoftext|>
+
+Once there was a little boy named Tommy. He loved to play with his toy cars and trucks. One day he was playing with them when he heard a loud noise outside. He ran to the window to see what it was and saw a big truck. It was a truck that was loading lots of boxes. 
+Tommy was curious and he asked his mom, "What is that truck doing?" His mom replied, "It is loading the boxes into the truck. It is going to help us load the boxes."
+Tommy was excited to help. He said,
+
+------------------------------ LoRA ADAPTED (Phase 7 Day 33, r=8) ------------------------------
+That was a bad thing to do, and it was very bad.
+
+The boy wanted to fix the vase, so he looked for something to fix it. He found a needle and some thread, and he tried to fix it.
+
+But he was not honest. He had hurt his mother's feelings and his heart was broken. He was very sorry, but he could not fix the vase. He was very sad.
+
+The moral of the story is: always be honest and tell the truth, even if it is hard.
+
+<|endoftext|>
+Once upon a time, there was a little girl named Lily. She loved to eat cereal for breakfast. One day, her mommy made her a big bowl of cereal. Lily was very happy.
+
+"Mommy, can I have some cereal, please?" Lily asked. Her mommy smiled and said, "Yes, you can have some cereal."
+
+Lily was
+
+===========================================================================
+[PROMPT 03]
+Features: Dialogue, MoralValue
+Words: dark, scary, brave
+Summary: A little girl is afraid of the dark bedroom until her teddy bear keeps her company.
+Story:
+
+------------------------------ BASE MODEL (Phase 6 Pre-Trained) ------------------------------
+"Oh no! The dark bedroom is scary. I'm scared, but it's not real."
+But then, the little girl looked up and saw a bright light in the bedroom. She smiled and said: "See, it's just the sun."
+The little girl and her teddy bear stayed in the bedroom until the night was over.
+<|endoftext|>
+Once upon a time, there was a little boy named Tim. Tim loved to play with his toy cars and trucks. One day, he found a big, red truck in his toy box. He was very happy and wanted to play with it.
+Tim went to his mom and said, "Mom, can I play with the big, red truck?" His mom smiled and said, "Yes, Tim, you can play with the truck, but be careful and don't make a mess."
+Tim started to play with the truck, but then something unexpected happened. The truck started to move
+
+------------------------------ LoRA ADAPTED (Phase 7 Day 33, r=8) ------------------------------
+It was time for her to sleep, but it was too dark to see. She felt scared and alone.
+
+Then, she heard a knock on the door. It was a scary monster. It had sharp teeth and claws. It saw the little girl and his teddy bear. It wanted to sleep. It opened its mouth and made a loud noise.
+
+The little girl was so afraid that she screamed. But then she heard a noise. She looked up and saw a light. It was the monster from the night sky. It was big and scary. It had a long tail and a long tail. It was holding a flashlight.
+
+The monster roared and jumped at Anna. It wanted to eat her. It wanted to eat her.
+
+The monster grabbed the little girl and ran away. The little girl screamed and cried. She wanted her mom and dad. But they were too far away.
+
+The monster reached the little girl and ate her. It was
+
+===========================================================================
+[PROMPT 04]
+Features: HappyEnding
+Words: injured, bird, nest
+Summary: Timmy finds a small bird with a hurt wing and gently places it back in its nest.
+Story:
+
+------------------------------ BASE MODEL (Phase 6 Pre-Trained) ------------------------------
+"Oh no! The bird needs help".
+Timmy looked at the bird and said: "Oh no! How will I help?"
+Timmy thought for a minute and then said: "I can try!"
+Timmy ran to the tree and grabbed a branch. He carefully pulled the bird back to its nest. The bird was so happy and flew away, thanked Timmy for his help.
+Timmy was very proud of himself. He had been able to help the bird and make it feel better. He smiled and said: "Thank you, Timmy."
+<|endoftext|>
+Once upon a time, there was a little girl named Sue. Sue loved to play with her toy animals. One day, she found a new animal in her room. It was a big, soft, and cuddly bear. Sue was very happy and named the bear Mr. Bear.
+Sue and Mr. Bear played all day. They played with blocks
+
+------------------------------ LoRA ADAPTED (Phase 7 Day 33, r=8) ------------------------------
+Timmy was walking in the woods, looking for a place to settle and rest.
+
+Suddenly, Timmy heard a loud noise. It was a big bear! Timmy was scared, but he was brave and he decided to stay and be brave. He walked up to the bear and said, "Please help me! I'm hurt and I need to go to the hospital."
+
+The bear was surprised and said, "I can't do that. I have to get a bandage and some medicine to help me feel better."
+
+Timmy took a look at the bear's paw. He said, "Don't worry, I'll take care of you. I'll take care of you."
+
+The bear put the bear in a box and took him to the hospital. Timmy was so happy to see the bear again. He thanked the bear for being so kind and helpful.
+
+The bear smiled and said, "You're welcome, Timmy.
+
+===========================================================================
+[PROMPT 05]
+Features: BadEnding, MoralValue
+Words: fast, bicycle, listen
+Summary: Jack rides his bicycle too fast down a steep hill and scrapes his knee because he did not listen.
+Story:
+
+------------------------------ BASE MODEL (Phase 6 Pre-Trained) ------------------------------
+"Oh no! You have to be careful."
+Jack said, "I'm sorry, I won't do it again."
+Moral: It is important to always listen to your friends' advice.
+<|endoftext|>
+Once upon a time, there was a little boy named Tim. Tim had a big, impressive toy box. He loved to play with his toys all day.
+One day, Tim's mom said, "Tim, we are going on a vacation!" Tim was very happy. He wanted to go on vacation with his toy cars and trucks. He asked his mom, "Can we go on a vacation, please?"
+His mom smiled and said, "Yes, Tim. Let's go on vacation!" They went to the beach and had a great time. Tim played with his toy cars and trucks all day long. He was very happy to have a great vacation with his mom.
+<|endoftext|>
+One day
+
+------------------------------ LoRA ADAPTED (Phase 7 Day 33, r=8) ------------------------------
+Jack was playing with his friends in the park. He was running and jumping, feeling the wind on his face. His friends were laughing and cheering.
+
+Jack wanted to join in on his bicycle. He thought it looked fun and exciting. He asked his friends to come with him, and they all got on their bikes.
+
+They started to pedal faster and faster down the hill. Jack's helmet got caught on his bike and he fell down. He was scared, but he was okay. His friends helped him get back on.
+
+"Are you okay?" asked Jack's friend, Sam.
+"Yes, I'm okay," said Jack. "I'm fine."
+
+They both laughed and hugged. Jack's mom was happy to see them safe. Jack and his friends went back to riding their bikes, and they had a fun day together.
+
+<|endoftext|>
+Once upon a time, in a small town, there lived a boy
+
+===========================================================================
+[PROMPT 06]
+Words: clean, kitchen, surprise
+Summary: Lucy decides to help her tired father clean the kitchen before dinner.
+Story:
+
+------------------------------ BASE MODEL (Phase 6 Pre-Trained) ------------------------------
+"Good job, Lucy!"
+Lucy: "I'm so glad you are helping me!"
+And with that, Lucy and her dad had finished the kitchen and made dinner together.
+<|endoftext|>
+Once upon a time, there was a little dog named Spot. Spot loved to play with his ball. One day, Spot saw a big cat. The cat was very rude. Spot did not like the rude cat.
+Spot wanted to be friends with the cat. He tried to run away from the rude cat. But the cat was too fast. Spot felt sad. He wanted to be friends with the cat.
+Then, Spot had an idea. He would play with the rude cat. Spot ran to the cat and said, "Let's play together!" The cat looked at Spot and then smiled. They played together and became friends. Spot was not rude anymore.
+<|endoftext|>
+Once upon a time, there was a
+
+------------------------------ LoRA ADAPTED (Phase 7 Day 33, r=8) ------------------------------
+Lucy was feeling lazy and didn't want to help. She looked around the kitchen and saw a box with a big lock on it. She asked her father, "What's in the box?" 
+
+Her father smiled and said, "You'll see when you're done. It's time for your meal."
+
+Lucy was so excited. She quickly grabbed the box and ran to the kitchen. When she got there, she was surprised to see that the box was full of all kinds of food. She had never seen anything like it before. 
+
+Lucy smiled and said, "I guess this box is really for me to help me clean the kitchen." 
+
+Her father laughed and said, "That's a great idea! Let's get to work and clean the kitchen." 
+
+Lucy was so excited! She grabbed her bucket and started to scoop the food and put them into the box. When they were done, she was so proud of
+
+[OK] Phase 7 Day 33 LoRA Parameter-Efficient Adaptation Showdown Complete!

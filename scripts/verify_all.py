@@ -292,6 +292,46 @@ def check_phase7_structured_sft() -> str:
     )
 
 
+def check_phase7_day33_lora() -> str:
+    from configs.phase7_day33_lora import Phase7LoRAConfig
+    from src.alignment.lora import apply_lora_to_model, merge_lora_weights
+    from src.model.phase7_day33_model import Phase7LoRAModel
+
+    cfg = get_tiny_test_config(vocab_size=200, n_embd=32, n_head=2, block_size=16)
+    lora_cfg = Phase7LoRAConfig(r=4, lora_alpha=8.0, target_modules=["q_proj", "v_proj"])
+    model = Phase7LoRAModel(cfg, lora_config=lora_cfg)
+
+    # 1. Parameter fraction check
+    stats = model.get_trainable_param_stats()
+    assert stats["percent_trainable"] < 2.0, f"LoRA trainable pct too high: {stats['percent_trainable']:.3f}%"
+
+    # 2. Gradient isolation check
+    x = torch.randint(0, 200, (2, 8))
+    y = torch.randint(0, 200, (2, 8))
+    y[:, :3] = -100
+    _, loss = model.forward_sft(x, labels=y)
+    loss.backward()
+
+    base_grads = [p.grad.abs().max().item() for n, p in model.named_parameters() if "lora_" not in n and p.grad is not None]
+    max_base_grad = max(base_grads) if base_grads else 0.0
+    assert max_base_grad == 0.0, f"Gradient leakage to base weights: {max_base_grad}"
+
+    # 3. Merge parity check
+    model.eval()
+    with torch.no_grad():
+        out_active, _, _ = model(x)
+    model.merge_lora()
+    with torch.no_grad():
+        out_merged, _, _ = model(x)
+    diff = (out_active - out_merged).abs().max().item()
+    assert diff < 1e-5, f"LoRA merge diff exceeded tolerance: {diff}"
+
+    return (
+        f"LoRA verified: Trainable params: {stats['trainable_params']} ({stats['percent_trainable']:.3f}% < 2%), "
+        f"base grad strictly zero (0.00e+00), merge parity diff: {diff:.2e} < 1e-5"
+    )
+
+
 def main():
     checks: List[Tuple[str, Callable[[], str]]] = [
         ("Causal Mask Gradient Isolation", check_causal_mask_gradient_isolation),
@@ -306,7 +346,8 @@ def main():
         ("Phase 4 Modern Dense Architecture Verification", check_phase4_modern_dense),
         ("Phase 5 Inference Engine & INT8 Quantization", check_phase5_inference_engine),
         ("Phase 6 Sparse DeepSeekMoE Verification", check_phase6_deepseek_moe),
-        ("Phase 7 Structured SFT with Prompt Masking", check_phase7_structured_sft),
+        ("Phase 7 Day 32 Structured SFT with Prompt Masking", check_phase7_structured_sft),
+        ("Phase 7 Day 33 LoRA Parameter-Efficient Adaptation", check_phase7_day33_lora),
     ]
 
     ok = execute_audit_suite(

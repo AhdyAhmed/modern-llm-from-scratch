@@ -35,7 +35,17 @@ from src.training.trainer_phase2 import Phase2TrainingConfig, TrainerPhase2
 from src.training.trainer_phase3 import Phase3TrainingConfig, TrainerPhase3
 from src.training.trainer_phase4 import Phase4TrainingConfig, TrainerPhase4
 from src.training.trainer_phase6 import Phase6TrainingConfig, TrainerPhase6
-from src.training.trainer_phase7 import Phase7TrainingConfig, TrainerPhase7, audit_moe_routing
+from src.training.trainer_phase7 import (
+    LoRATrainer,
+    Phase7Day32Config,
+    Phase7LoRATrainingConfig,
+    Phase7TrainingConfig,
+    TrainerPhase7,
+    TrainerPhase7Day32,
+    TrainerPhase7Day33,
+    TrainerPhase7LoRA,
+    audit_moe_routing,
+)
 
 __all__ = [
     "BaseTrainer",
@@ -50,7 +60,13 @@ __all__ = [
     "TrainerPhase6",
     "Phase6TrainingConfig",
     "TrainerPhase7",
+    "TrainerPhase7Day32",
+    "TrainerPhase7Day33",
+    "TrainerPhase7LoRA",
+    "LoRATrainer",
     "Phase7TrainingConfig",
+    "Phase7Day32Config",
+    "Phase7LoRATrainingConfig",
     "audit_moe_routing",
     "configure_optimizers",
     "configure_optimizers_phase3",

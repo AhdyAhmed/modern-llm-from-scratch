@@ -3,4 +3,5 @@ phase2_gpt2_baseline,cuda,30018816,215994368,1814.11,119063.6,3144.97,1.5624,4.7
 phase2_gpt2_baseline,cuda,30018816,233783296,22187.44,10536.7,10767.08,1.3916,4.02,14269,"233,783,296",369.8 min,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase2_gpt2_baseline.md
 phase4_modern_dense,cuda,28741632,0,3689.04,0.0,15917.46,1.3308,3.78,8666,1.330799973011017,1.330799973011017,3.784069330407249,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase4_modern_dense.md
 phase6_deepseek_moe,cuda,42895104,212975616,5083.99,41891.4,17354.55,1.2909,3.64,selection_bias,grouped,8666,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase6_deepseek_moe.md
-phase7_sft_moe,cuda,42757632,8105984,340.80,23785.2,19120.00,1.3052,3.69,250,"8,105,984",5.7 min,/content/drive/Othercomputers/My Laptop/gpt-from-scratch-upload/logs/observations/phase7_sft_moe.md
+phase7_sft_moe,cuda,42757632,8105984,340.8,23785.2,19170.0,1.3052,3.69,250,"8,105,984",5.7 min,logs/observations/phase7_sft_moe.md
+phase7_lora_moe,cuda,61440,8105984,262.7,30856.4,15913.0,1.4469,4.25,250,"8,105,984",4.4 min,logs/observations/phase7_lora_moe.md

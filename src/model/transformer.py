@@ -29,7 +29,7 @@ from src.model.phase3_model import Phase3Block, Phase3GPTModel
 from src.model.phase4_model import Phase4Block, Phase4GPTModel
 from src.model.phase5_model import Phase5InferenceModel
 from src.model.phase6_model import Phase6Block, Phase6MoEModel
-from src.model.phase7_model import Phase7SFTModel
+from src.model.phase7_model import Phase7LoRAModel, Phase7SFTModel
 
 
 class GPTBlock(BaseTransformerBlock):
@@ -79,4 +79,5 @@ __all__ = [
     "Phase6Block",
     "Phase6MoEModel",
     "Phase7SFTModel",
+    "Phase7LoRAModel",
 ]

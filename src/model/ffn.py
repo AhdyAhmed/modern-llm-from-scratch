@@ -78,6 +78,10 @@ class SparseMoEFFN(nn.Module):
         return self._impl.routed_experts
 
     @property
+    def moe(self):
+        return self._impl
+
+    @property
     def router(self) -> nn.Linear:
         return self._impl.router.router
 

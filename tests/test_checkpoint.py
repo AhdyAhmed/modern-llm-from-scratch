@@ -167,3 +167,29 @@ def test_trainer_time_budget_and_resume(tmp_path: Path):
         checkpoint_manager=mgr,
     )
     assert trainer2.current_step == meta["step"] + 5
+
+
+def test_checkpoint_manager_max_to_keep_and_save_best(tmp_path: Path):
+    import json
+    # Tests that CheckpointManager accepts max_to_keep=1 without TypeError
+    mgr = CheckpointManager(tmp_path / "checkpoints", max_to_keep=1)
+    cfg = get_tiny_test_config()
+    model = GPTModel(cfg)
+    optim = configure_optimizers(model)
+
+    # Test save_best method
+    res = mgr.save_best(
+        model=model,
+        optimizer=optim,
+        step=50,
+        val_loss=0.45,
+        phase_tag="dpo_test",
+        config=cfg,
+        metadata={"preference_accuracy": 0.95},
+    )
+    assert res["is_best"]
+    best_pt = tmp_path / "checkpoints" / "dpo_test" / "best" / "best_model.pt"
+    assert best_pt.exists()
+    best_meta = json.loads((tmp_path / "checkpoints" / "dpo_test" / "best" / "best_meta.json").read_text())
+    assert best_meta["preference_accuracy"] == 0.95
+

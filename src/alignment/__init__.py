@@ -27,6 +27,13 @@ from src.alignment.lora import (
 )
 from src.alignment.trainer import SFTConfig, SFTTrainer, audit_moe_routing
 from configs.phase7_day33_lora import Phase7LoRAConfig, get_lora_sweep_configs
+from configs.phase7_day34_dpo import Phase7DPOConfig
+from src.alignment.dpo import (
+    DPOExample,
+    compute_completion_logps,
+    dpo_loss,
+    get_hand_checked_dpo_fixture,
+)
 
 __all__ = [
     # Day 32 SFT
@@ -52,4 +59,10 @@ __all__ = [
     "load_lora_adapter",
     "merge_lora_weights",
     "unmerge_lora_weights",
+    # Day 34 DPO
+    "Phase7DPOConfig",
+    "DPOExample",
+    "compute_completion_logps",
+    "dpo_loss",
+    "get_hand_checked_dpo_fixture",
 ]

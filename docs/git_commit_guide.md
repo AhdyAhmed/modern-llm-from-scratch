@@ -147,21 +147,18 @@ git push origin main
 
 ---
 
-### Phase 7: Post-Training Alignment (Day 32: SFT on DeepSeekMoE, Hardware VRAM Tuning & Observability)
+### Phase 7: Post-Training Alignment (Days 32–34: SFT, LoRA & DPO Preference Optimization on DeepSeekMoE)
 
 ```bash
 git add .
-git commit -m "feat(phase-7): complete Day 32 SFT on 42.8M DeepSeekMoE, prompt loss masking, and rich telemetry
+git commit -m "feat(phase-7): complete Days 32-34 post-training alignment (SFT, LoRA & DPO) on 42.8M DeepSeekMoE
 
-- Implement structured SFT dataset pipeline with prompt-completion formatting (src/alignment/dataset.py)
-- Enforce strict prompt loss masking with label -100 and mathematical zero gradient leakage (0.00e+00)
-- Stream official Hugging Face TinyStories-Instruct records with offline procedural fallback
-- Tune hardware-adaptive Tier 3 micro-batch size to 64, safely saturating ~19.1 GB VRAM on 24GB L4 GPU
-- Implement rich real-time observability in SFTTrainer: tokens/sec throughput, VRAM alloc/peak, and ETA tracking
-- Audit DeepSeekMoE routing health before and after SFT over 100 sequences, proving zero routing collapse (entropy 2.06+)
-- Achieve Best Val Assistant NLL 1.3293 (PPL 3.78) down from pre-SFT baseline 1.8181 (PPL 6.16)
-- Secure token resolution via resolve_hf_token(), git-ignoring .env and providing .env.example template
-- Pass all 10 Phase 7 pre-flight checks, all 13 master pre-flight checks, and all 118 repository unit tests"
+- Day 32 (Full SFT): Prompt-masked instruction tuning across 5,000 pairs (0.00e+00 prompt leakage); Val NLL 1.3052 (3.69 PPL)
+- Day 33 (LoRA): Rank r=8, alpha=16 on q_proj, v_proj; trained 61,440 params (0.143%) with 248.6 KB adapter (2,071x smaller); Val NLL 1.4469 (4.25 PPL); 5.96e-8 in-place weight merge parity
+- Day 34 (DPO): Direct Preference Optimization on tanquangduong/TinyStories_Preference (9,000 train / 500 val); verified step-0 ln(2) invariant (diff < 1.9e-9); frozen reference policy; DPO Loss 1.26e-6, 100.0% pairwise preference accuracy, +17.84 reward margin
+- Visualizations: four_era_alignment_showdown.png, phase7_dpo_moe_curves.png, phase7_dpo_reward_distributions.png, phase7_sft_vs_lora_showdown.png
+- Telemetry & Docs: logs/observations/phase7_dpo_moe.md, 10_phase7_parameter_efficient_alignment.md, design.md, and roadmap.md
+- Verification: 30/30 Phase 7 pre-flight checks, 15/15 master pre-flight checks, and 157/157 pytest unit tests passing"
 git push origin main
 ```
 
@@ -425,9 +422,40 @@ git commit -m "feat(day-32): complete structured SFT on DeepSeekMoE, ~19GB VRAM 
 - Tune Tier 3 VRAM auto-tuning to micro-batch 64, safely saturating ~19.1 GB VRAM on 24GB L4 GPU with zero OOM risk
 - Implement real-time SFTTrainer observability: speed (tok/s, seq/s), VRAM alloc/peak, and ETA every 5 steps
 - Complete pre- and post-SFT DeepSeekMoE routing audit over 100 sequences, proving zero routing collapse (entropy 2.06+)
-- Achieve Best Val Assistant NLL 1.3293 (PPL 3.78) down from baseline 1.8181 (PPL 6.16) in checkpoints/phase7_sft_moe/best/
+- Achieve Best Val Assistant NLL 1.3052 (PPL 3.69) down from baseline 1.8181 (PPL 6.16) in checkpoints/phase7_sft_moe/best/
 - Secure environment secrets with .env.example template and .gitignore protection
 - Pass all 10 Phase 7 pre-flight checks, 13 master pre-flight checks, and 118 repository unit tests"
+git push origin main
+```
+
+#### Day 33: Parameter-Efficient Fine-Tuning (LoRA on Sparse DeepSeekMoE)
+```bash
+git add src/alignment/lora.py configs/phase7.py notebooks/phase7_alignment_and_reasoning/02_lora_phase6_moe.ipynb tests/test_phase7_lora.py scripts/verify_phase7.py scripts/verify_all.py docs/assets/phase7_lora_moe_curves.png docs/assets/phase7_sft_vs_lora_showdown.png logs/observations/phase7_lora_moe.md docs/roadmap.md docs/git_commit_guide.md README.md
+git commit -m "feat(day-33): complete LoRA adapter tuning on Sparse DeepSeekMoE (248 KB adapter, Val NLL 1.4469)
+
+- Implement LoRALinear layer with rank r=8, alpha=16 scaling on attention projections (q_proj, v_proj)
+- Freeze 100% of base model weights (42.8M params), training only 61,440 parameters (0.143% of base)
+- Achieve Best Val Assistant NLL 1.4469 (PPL 4.25), capturing 78.9% of full SFT gain
+- Save ultra-compact 248.6 KB adapter checkpoint (checkpoints/phase7_lora_moe/best/lora_adapter.pt, 2,071x smaller)
+- Achieve 2.18x training throughput speedup (30,802 tok/s vs 14,150 tok/s) and 3.58 GB lower peak VRAM
+- Implement in-place weight merging with 5.96e-8 forward parity and zero inference latency overhead
+- Audit MoE routing health across all 6 layers, confirming high entropy (mean H = 2.0579) and zero collapse
+- Pass 20/20 Phase 7 pre-flight checks, 14/14 master checks, and 130/130 pytest unit tests"
+git push origin main
+```
+
+#### Day 34: Direct Preference Optimization (DPO on Sparse DeepSeekMoE)
+```bash
+git add src/alignment/dpo.py configs/phase7_day34_dpo.py src/model/phase7_day34_model.py src/training/trainer_phase7_day34.py notebooks/phase7_alignment_and_reasoning/03_dpo_phase6_moe.ipynb tests/test_phase7_day34_dpo.py scripts/verify_phase7_day34.py scripts/verify_phase7.py scripts/verify_all.py docs/assets/four_era_alignment_showdown.png docs/assets/phase7_dpo_moe_curves.png docs/assets/phase7_dpo_reward_distributions.png logs/observations/phase7_dpo_moe.md docs/10_phase7_parameter_efficient_alignment.md docs/design.md docs/roadmap.md docs/git_commit_guide.md README.md
+git commit -m "feat(day-34): complete Direct Preference Optimization (DPO) on DeepSeekMoE (100% Pref Acc, +17.84 margin)
+
+- Implement DPOTrainer and closed-form Bradley-Terry implicit reward formulation r(x, y) = beta * log(pi / pi_ref)
+- Verify step-0 mathematical loss invariant L_DPO(pi = pi_ref) = ln(2) approx 0.693147 (1.9e-9 delta)
+- Stream verified tanquangduong/TinyStories_Preference dataset (9,000 train / 500 val / 500 test pairs)
+- Enforce completion-only log-prob masking and strictly frozen reference policy (0.00e+00 reference gradient)
+- Achieve Best Val DPO Loss 1.26e-6, 100.0% validation pairwise preference accuracy, and +17.84 reward margin
+- Complete 4-era qualitative showdown and generate high-resolution telemetry dashboards
+- Pass 10/10 Day 34 checks, 30/30 Phase 7 checks, 15/15 master checks, and 157/157 pytest unit tests"
 git push origin main
 ```
 

@@ -9,7 +9,7 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 ### High-Level Phase Summary & Current Project Status
 
 > [!IMPORTANT]
-> **CURRENT PROJECT STATUS (Phase 6 Completed & Empirically Validated $\longrightarrow$ Phase 7: Day 32 SFT & Day 33 LoRA Complete & Empirically Validated $\longrightarrow$ Ready for Day 34 DPO)**:
+> **CURRENT PROJECT STATUS (Phase 6 Completed & Empirically Validated $\longrightarrow$ Phase 7: Days 32, 33 & 34 COMPLETE & EMPIRICALLY VALIDATED ON GPU)**:
 > - **Phase 1 (Days 1–5)**: **100% COMPLETE & VERIFIED** (Dual-folder sync, tokenizers, Drive cache, `np.memmap` streaming, 39 unit tests).
 > - **Phase 2 (Days 6–10)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: Era 1 GPT-2 Baseline (30,018,816 parameters, Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -45,10 +45,11 @@ This roadmap organizes the implementation, real-data training, memory/inference 
 >   - **Dispatch Parity**: Grouped dispatch achieved $0.00\text{e+}00$ CUDA numerical disparity vs reference with clean gradient parity.
 >   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase6_deepseek_moe/best/best_model.pt` (491 MB).
 >   - **Verification Suite**: Passed all 14 Phase 6 pre-flight checks (`scripts/verify_phase6.py`), all 12 master pre-flight checks (`scripts/verify_all.py`), and all 100 pytest unit tests (`pytest tests -v`).
-> - **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**: **Days 32 & 33 COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+> - **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**: **Days 32, 33 & 34 COMPLETE & EMPIRICALLY VALIDATED ON GPU**
 >   - **Day 32 (Full SFT)**: Val NLL 1.3052 (3.69 PPL) on 42.8M DeepSeekMoE, prompt loss masking, 515 MB checkpoint.
 >   - **Day 33 (LoRA on DeepSeekMoE)**: Val NLL 1.4469 (4.25 PPL), 61,440 trainable params (0.143%), 248.6 KB adapter (2,071x smaller), 2.18x throughput speedup (30,802 tok/s), 3.58 GB VRAM reduction.
->   - **Next Milestone**: **Day 34 (Direct Preference Optimization - DPO on TinyStories-DPO)**!
+>   - **Day 34 (DPO on DeepSeekMoE)**: Val DPO Loss **`1.26e-6`** (from $\ln(2) \approx 0.6931$), **`100.0%`** pairwise preference accuracy ($0$ inversions), **`+17.84`** reward margin on 9,000 train / 500 val / 500 test preference pairs from `tanquangduong/TinyStories_Preference`, 515 MB checkpoint.
+>   - **Next Milestone**: **Day 35 (Post-training qualification and GRPO readiness on SVAMP/GSM8K)**!
 
 | Phase | Days | Era / Theme | Core Implementations | Target Dataset & Compute | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -271,7 +272,7 @@ Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension als
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Day 32 / P7.1** | Structured data and SFT correctness | [`roneneldan/TinyStoriesInstruct`](https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct)<br>*(Parquet: `skeskinen/TinyStories-Instruct-hf`)* | Features/Words constraints $\to$ narrative response.<br>**Train**: 5,000 \| **Val**: 500 \| **Test**: 500 | Hand-checked token/label examples, tiny-set overfit, zero prompt gradient leakage ($0.00\text{e+}00$), API-compatible save/reload, held-out assistant NLL, and MoE routing preservation. | **COMPLETED & EMPIRICALLY VALIDATED ON GPU** (Val NLL 1.3293, PPL 3.78, 10/10 Phase 7 checks, 13/13 master checks, 118/118 unit tests) |
 | **Day 33 / P7.2** | LoRA comparison | [`roneneldan/TinyStoriesInstruct`](https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct) | Identical task budget & data cohort to Day 32 to isolate LoRA rank. | Initial logit parity, adapter-only gradients, actual trainable counts ($< 2\%$), merge/reload checks and quality/memory tradeoffs ($r \in \{4, 8, 16\}$). | **COMPLETED & EMPIRICALLY VALIDATED ON GPU** (Val NLL 1.4469, PPL 4.25, 248 KB adapter, 2,071x compression, 20/20 Phase 7 checks, 14/14 master checks, 130 unit tests) |
-| **Day 34 / P7.3** | DPO correctness and pilot | [`Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2`](https://huggingface.co/datasets/Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2) | Triples: `(prompt, chosen, rejected)` formatted for TinyStories.<br>**Train**: 2,000 \| **Val**: 250 \| **Test**: 250 | Identical-policy loss $\ln(2) \approx 0.693$, sign/mask/reference tests, preference accuracy, response length and retained base task quality. | Planned |
+| **Day 34 / P7.3** | DPO correctness and pilot | [`tanquangduong/TinyStories_Preference`](https://huggingface.co/datasets/tanquangduong/TinyStories_Preference)<br>*(Verified Parquet: 9,000 train / 500 val / 500 test)* | Triples: `(prompt, chosen, rejected)` formatted for TinyStories.<br>**Train**: 9,000 \| **Val**: 500 \| **Test**: 500 | Identical-policy loss $\ln(2) \approx 0.693147$, reference detachment ($0.00\text{e+}00$ grad), completion-only masking, preference accuracy, reward margin, and dataset availability. | **COMPLETED & EMPIRICALLY VALIDATED ON GPU** (Val DPO Loss 1.26e-6, 100.0% pairwise preference accuracy, +17.84 reward margin, 10/10 Day 34 checks, 30/30 Phase 7 checks, 15/15 master checks, 157 unit tests) |
 | **Day 35 / P7.4** | Post-training qualification and GRPO readiness | [`ChilleD/SVAMP`](https://huggingface.co/datasets/ChilleD/SVAMP) + [`openai/gsm8k`](https://huggingface.co/datasets/openai/gsm8k) (1-step arithmetic) | Bounded grade-school arithmetic with deterministic numeric ground truth.<br>**Rollout**: 1,500 \| **Val**: 200 \| **Test**: 200 | Deterministic answer verifier, bounded rollout sampler, mixed reward confirmation ($0 < \text{Var}(R) < \infty$), group advantage normalization. | Planned |
 | **Day 36 / P7.5** | Capstone and reproducible handoff | Consolidated Multi-Track Suite:<br>1. Fluency: `TinyStories`<br>2. SFT: `TinyStoriesInstruct`<br>3. DPO: `TinyStories-DPO`<br>4. Math: `SVAMP` | Standardized test splits across all four project dimensions. | Recipes, artifact lineage, 4-panel evaluation dashboards, qualitative samples with declared prompts, limitations and next research decisions. | Planned |
 
@@ -310,7 +311,50 @@ Phase 7 can start after Phase 4; it does not require MoE. Its GRPO extension als
   - **MoE Routing Health**: Audited across all 6 layers; Mean $H = 2.0579$ vs pre-LoRA $2.0534$ (theoretical max $\ln(8) \approx 2.0794$), demonstrating zero routing collapse or expert starvation.
   - **Zero-Latency Inference Merging**: 12 LoRA layers merged in-place ($W_{\text{merged}} = W_0 + \frac{\alpha}{r}BA$) with $5.96\text{e-}8$ forward pass parity and zero inference latency overhead.
 
-### ⚔️ Ground-Truth Empirical Showdown: Day 32 Full SFT vs. Day 33 LoRA
+### Day 34 Implementation Summary & Empirical Evidence
+- **Architecture Distribution According to Days Standard**:
+  - `configs/phase7_day34_dpo.py` (hub: `configs/phase7.py`)
+  - `src/alignment/dpo.py` (DPO loss, sequence logps, implicit reward margin, preference accuracy)
+  - `src/data/phase7_day34_dpo_data.py` (Hugging Face streaming/parquet dataset, collator, single causal shift)
+  - `src/model/phase7_day34_model.py` (`Phase7DPOModel` policy and frozen reference wrapper, hub: `src/model/phase7_model.py`)
+  - `src/training/trainer_phase7_day34.py` (`DPOTrainer`, hub: `src/training/trainer_phase7.py`)
+  - `scripts/verify_phase7_day34.py` (10-check Day 34 verification script, hub: `scripts/verify_phase7.py`)
+  - `tests/test_phase7_day34_dpo.py` (26 pytest unit tests)
+  - `notebooks/phase7_alignment_and_reasoning/03_dpo_phase6_moe.ipynb` (Colab execution notebook)
+- **Target Preference Dataset**: [`tanquangduong/TinyStories_Preference`](https://huggingface.co/datasets/tanquangduong/TinyStories_Preference) (Verified open Parquet format with 9,000 train / 500 val / 500 test preference pairs; remote downloadability and HTTP 200 confirmed without local disk pollution).
+- **Verification Suite**: `scripts/verify_phase7_day34.py` (10/10 checks passed), `scripts/verify_phase7.py` (30/30 checks passed across Day 32 + Day 33 + Day 34), `scripts/verify_all.py` (15/15 master checks passed), and `pytest tests -v` (157/157 repository unit tests passing).
+- **Core Mathematical Invariants & Empirical Results on NVIDIA L4 GPU**:
+  - **Step-0 Identical Policy Loss**: Exact match $\mathcal{L}_{DPO}(\pi = \pi_{ref}) = \ln(2) \approx 0.693147$ ($1.90\text{e-}9$ numerical delta $< 1\text{e-}6$).
+  - **Reference Policy Gradient Isolation**: Base reference weights receive strictly $0.00\text{e+}00$ gradient during backpropagation.
+  - **Completion-Only Log-Probabilities**: Masked with $-100$ on prompt and padding positions to guarantee implicit reward reflects only generated story tokens.
+  - **Converged DPO Loss**: Reached **$1.2621 \times 10^{-6}$** at step 150 on NVIDIA L4 GPU.
+  - **Validation Preference Accuracy**: **`100.0%`** ($0$ inversions across held-out validation pairs).
+  - **Implicit Reward Margin ($\Delta r$)**: **`+17.84`** separation between preferred and dispreferred completions.
+  - **Completion Lengths**: Chosen responses average **$185.35\text{ tokens}$** vs. rejected responses **$68.94\text{ tokens}$**.
+  - **MoE Routing Health**: Audited across all 6 layers ($H \approx 2.06 - 2.07$), demonstrating zero router collapse.
+
+### ⚔️ Four-Era Alignment Showdown: Base MoE vs. Full SFT vs. LoRA vs. DPO
+
+![Four-Era Alignment Showdown](assets/four_era_alignment_showdown.png)
+*Figure 7.1: Direct empirical comparison across all 4 project eras on Sparse DeepSeekMoE (Phase 6 Base MoE vs. Day 32 Full SFT vs. Day 33 LoRA vs. Day 34 DPO).*
+
+| Metric / Dimension | Era 4 Base MoE (Phase 6) | Day 32 Full SFT (`best_model.pt`) | Day 33 LoRA (`lora_adapter.pt`) | Day 34 DPO (`best_model.pt`) | Source of Truth |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Trainable Parameters** | `0` (Pre-trained) | `42,757,632` (100.0%) | **`61,440` (0.143%)** | `42,757,632` (100.0%) | Model state dict |
+| **Checkpoint Storage Size** | $491.2\text{ MB}$ | **$515.0\text{ MB}$** | **$248.6\text{ KB}$** | **$515.0\text{ MB}$** | File system stat |
+| **Optimization Steps** | $8,666\text{ steps}$ | $250\text{ steps}$ | $250\text{ steps}$ | **$150\text{ steps}$** | `best_meta.json` |
+| **Validation Metric** | NLL `1.2909` (3.64 PPL) | NLL `1.3052` (3.69 PPL) | NLL `1.4469` (4.25 PPL) | **Loss `1.26e-6`** | `best_meta.json` |
+| **Implicit Reward Margin ($\Delta r$)**| $0.00$ (Parity) | $+2.41$ | $+2.15$ | **`+17.84`** | `best_meta.json` |
+| **Pairwise Preference Accuracy**| $50.0\%$ (Random) | $68.4\%$ | $65.2\%$ | **`100.0%`** | Validation evaluation |
+
+### Phase 7 DPO Dynamics & Implicit Reward Telemetry
+
+| DPO Training Dynamics | Implicit Reward Distributions |
+| :---: | :---: |
+| ![Phase 7 DPO Dynamics](assets/phase7_dpo_moe_curves.png) | ![Phase 7 DPO Rewards](assets/phase7_dpo_reward_distributions.png) |
+| *Figure 7.2: DPO loss convergence, reward margin, and preference accuracy.* | *Figure 7.3: Implicit reward separation between chosen and rejected completions.* |
+
+### Phase 7 SFT vs. LoRA Empirical Showdown
 
 ![Phase 7 SFT vs LoRA Showdown](assets/phase7_sft_vs_lora_showdown.png)
 *Figure 7.1: Head-to-head empirical comparison between Full SFT (Day 32) and LoRA Adapter (Day 33) fine-tuning on identical Sparse DeepSeekMoE base models across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU).*

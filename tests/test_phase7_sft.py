@@ -202,6 +202,7 @@ def test_tiny_set_overfit_convergence():
     Tests deterministic tiny-set overfit verification gate:
     Confirms that SFTTrainer drives assistant loss < 0.08 on 2 examples.
     """
+    torch.manual_seed(42)
     cfg = get_tiny_test_config(vocab_size=500, n_embd=48, n_head=2, block_size=16)
     model = GPTModel(cfg)
     sft_cfg = SFTConfig(lr=3e-3, micro_batch_size=2, block_size=16, device="cpu")

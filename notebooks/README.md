@@ -8,32 +8,32 @@ This directory organizes all Colab GPU training, inference, and alignment workfl
 
 ```mermaid
 flowchart TD
-    subgraph Foundation ["Phase 1: Foundation"]
+    subgraph Foundation ["Phase 1: Foundation [COMPLETED]"]
         P1["phase1_foundation<br>• Verify Drive mount & cache<br>• Char & BPE tokenizers<br>• Memmap batching"]
     end
 
     subgraph Era1 ["Phase 2: Era 1 Baseline [COMPLETED]"]
-        P2["phase2_gpt2_baseline<br>• Train 30M GPT-2 baseline from scratch<br>• Pre-LN LayerNorm & Learned Pos<br>• Produces: checkpoints/phase2_gpt2_baseline/"]
+        P2["phase2_gpt2_baseline<br>• Train 30M GPT-2 baseline from scratch<br>• Pre-LN LayerNorm & Learned Pos<br>• Best Val Loss: 1.3903 (4.02 PPL)"]
     end
 
     subgraph Era2 ["Phase 3: Scaling & Efficiency [COMPLETED]"]
-        P3["phase3_training_dynamics<br>• FlashAttention / SDPA<br>• Mixed Precision BF16/FP16<br>• Speedup comparison vs. Phase 2"]
+        P3["phase3_training_dynamics<br>• FlashAttention / SDPA<br>• Mixed Precision BF16/FP16<br>• +28.1% speedup vs. Phase 2"]
     end
 
     subgraph Era3 ["Phase 4: Modern Dense LLM Backbone [COMPLETED]"]
-        P4["phase4_modern_dense<br>• RMSNorm + RoPE + SwiGLU + GQA<br>• Pre-trains Modern Dense Foundation Model<br>• Produces: checkpoints/phase4_modern_dense/"]
+        P4["phase4_modern_dense<br>• RMSNorm + RoPE + SwiGLU + GQA<br>• Record Val Loss: 1.3308 (3.78 PPL)<br>• 57,750 tokens/sec throughput"]
     end
 
     subgraph Serving ["Phase 5: High-Speed Inference Engine [COMPLETED]"]
-        P5["phase5_inference_engine<br>• <b>DEPENDENCY: Requires Phase 4 (or Phase 2) Checkpoint</b><br>• KV Cache vs. Naive TTFT/ITL profiling<br>• INT8/INT4 Post-Training Quantization"]
+        P5["phase5_inference_engine<br>• Preallocated StaticKVCache (111.3 tok/s on T4)<br>• 3.85x speedup vs naive uncached<br>• INT8 symmetric weight quantization"]
     end
 
-    subgraph Era4 ["Phase 6: Sparse MoE & Latent Attention [COMPLETED]"]
-        P6["phase6_sparse_moe<br>• DeepSeekMoE (Shared + 8 Routed Experts)<br>• Dynamic Aux-Loss-Free Router Bias<br>• Record Val Loss 1.2909 (3.64 PPL)"]
+    subgraph Era4 ["Phase 6: Sparse MoE Architecture [COMPLETED]"]
+        P6["phase6_sparse_moe<br>• DeepSeekMoE (1 Shared + 8 Routed Experts)<br>• Dynamic Selection Bias Balancing<br>• Record Val Loss: 1.2909 (3.64 PPL)"]
     end
 
-    subgraph Alignment ["Phase 7: Alignment & Reasoning (NEXT MILESTONE)"]
-        P7["phase7_alignment_and_reasoning<br>• <b>DEPENDENCY: Requires Phase 4 (or Phase 6) Base Model</b><br>• Instruction-masked SFT & LoRA<br>• DPO preference tuning & GRPO reasoning"]
+    subgraph Alignment ["Phase 7: Alignment & Preferences [DAYS 32-34 COMPLETED]"]
+        P7["phase7_alignment_and_reasoning<br>• Day 32 SFT: Val NLL 1.3052 (3.69 PPL)<br>• Day 33 LoRA: 248 KB adapter (4.25 PPL)<br>• Day 34 DPO: 100% Pref Acc (+17.84 Margin)<br>• Next: Day 35 GRPO Reasoning Alignment"]
     end
 
     P1 --> P2
@@ -41,7 +41,7 @@ flowchart TD
     P3 --> P4
     P4 -.->|"Base Model Handoff"| P5
     P4 --> P6
-    P4 -.->|"Base Model Handoff"| P7
+    P6 -.->|"MoE Base Handoff"| P7
 ```
 
 ---
@@ -56,7 +56,7 @@ flowchart TD
 | **[`phase4_modern_dense/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase4_modern_dense)** | **Era 3 Modern Dense LLM** (RMSNorm, RoPE, SwiGLU FFN, GQA, QK-Norm) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Standalone pre-training; produces foundational weights for Phases 5 & 7 |
 | **[`phase5_inference_engine/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase5_inference_engine)** | High-Speed Inference, KV-Cache Profiling & Weight Quantization | `01_kv_cache_and_quantization.ipynb` | **Strict Dependency**: Requires `checkpoints/phase4_modern_dense/best/best_model.pt` (or Phase 2) |
 | **[`phase6_sparse_moe/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase6_sparse_moe)** | **Era 4 DeepSeek-Style MoE** (Shared + Routed SwiGLU Experts, Dynamic Router Bias) | `01_fresh_training.ipynb`<br>`02_resume_training.ipynb`<br>`03_evaluate_best_model.ipynb` | Compares against Phase 4 at iso-FLOPs; achieved record **Val Loss 1.2909 (3.64 PPL)** |
-| **[`phase7_alignment_and_reasoning/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase7_alignment_and_reasoning)** | Post-Training Alignment (SFT, LoRA, DPO, GRPO Reasoning) | `01_sft_instruction_tuning.ipynb`<br>`02_dpo_and_grpo_reasoning.ipynb` | **Strict Dependency**: SFT requires Phase 4 base weights; DPO/GRPO require SFT model |
+| **[`phase7_alignment_and_reasoning/`](file:///e:/backend-java/3-projects/11-gpt-from-scratch/central/gpt_from_scratch_project/gpt-from-scratch/notebooks/phase7_alignment_and_reasoning)** | Post-Training Alignment on Sparse DeepSeekMoE (SFT, LoRA, DPO, GRPO) | `01b_sft_phase6_moe.ipynb`<br>`02_lora_phase6_moe.ipynb`<br>`03_dpo_phase6_moe.ipynb` | **Strict Dependency**: SFT & LoRA require Phase 6 MoE checkpoint; DPO uses SFT policy + frozen reference |
 | **Root Evaluation** | Cross-Era Comparative Leaderboard | `evaluate_all_models.ipynb` | Scans any saved checkpoints in `checkpoints/` |
 
 ---
@@ -84,7 +84,22 @@ flowchart TD
   - **Microbenchmarks**: Confirmed $3.0\times$ KV-cache memory bandwidth savings under GQA ($768\text{ KB}$ vs $2,304\text{ KB}$).
   - **Telemetry Dashboard & 3-Era Showdown**: Visualized at `docs/assets/phase4_modern_dense_curves.png`, `docs/assets/three_era_comparative_curves.png`, and `docs/assets/phase3_training_dynamics_vs_phase4_modern_dense.png`.
   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase4_modern_dense/best/best_model.pt` (345 MB).
-- **Current Position**: **End of Day 21 (Phase 4 Complete) $\longrightarrow$ Advancing to Phase 5, Day 22 (High-Speed Inference Engine, Preallocated KV-Cache & Post-Training INT8 Quantization)**!
+- **Phase 5 (Days 22–26: High-Speed Inference Engine & INT8 Quantization)**: **COMPLETED & EMPIRICALLY VALIDATED ON GPU**
+  - **KV-Cache Architecture**: Preallocated contiguous `StaticKVCache` ($O(1)$ buffer slice update, zero `torch.cat`) delivering **$111.3\text{ tok/s}$** on Tesla T4 GPU (**$3.85\times$ speedup** vs naive uncached $28.9\text{ tok/s}$) with **$8.11\text{ ms/token}$** median decode ITL and **$9.4\text{ ms}$** TTFT.
+  - **Weight Quantization**: Symmetric per-output-channel INT8 weight-only quantization (`INT8Linear`) yielding $3.82\times$ linear compression and $64.6\%$ model memory savings at $\Delta\text{NLL} = 0.0002$.
+  - **Verification Suite**: Passed all 10 Phase 5 pre-flight checks (`scripts/verify_phase5.py`), 11 master checks, and 85 unit tests.
+- **Phase 6 (Days 27–31: Era 4 Sparse DeepSeekMoE Architecture & Balancing)**: **COMPLETED & EMPIRICALLY VALIDATED ON GPU**
+  - **Trained Model**: 42.8M Parameter Sparse DeepSeekMoE (1 Shared + 8 Routed Experts, Top-2 Routing, exact iso-compute $d_{\text{exp}} = 341$, 28.7M Active Parameters per token).
+  - **Empirical Milestone**: Pre-trained on TinyStories across **212,975,616 tokens** (8,666 steps, 84.7 min) on NVIDIA L4 at **41,904 tok/s** with dynamic selection bias balancing ($\Delta b_e = \gamma \cdot \text{sign}(\bar{c} - c_e)$).
+  - **Record Metrics**: Best Validation Loss: **`1.2909`** | Perplexity (PPL): **`3.64`** (Lowest loss and perplexity across all 4 project eras on identical ~213M token budget).
+  - **Checkpoints**: Saved to `checkpoints/phase6_deepseek_moe/best/best_model.pt` (491 MB).
+  - **Verification Suite**: Passed all 14 Phase 6 checks, 12 master checks, and 100 pytest unit tests.
+- **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**: **Days 32, 33 & 34 COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+  - **Day 32 (Full SFT)**: Aligned 42.8M Sparse DeepSeekMoE on 5,000 instruction-story pairs with strict assistant-only prompt loss masking ($0.00\text{e+}00$ prompt gradient leakage). Validation NLL converged from baseline 1.8181 down to **`1.3052` (PPL `3.69`)** at 250 steps (~8.1M tokens). Checkpoint: `checkpoints/phase7_sft_moe/best/best_model.pt` ($515.0\text{ MB}$).
+  - **Day 33 (LoRA on Sparse DeepSeekMoE)**: Adapted with rank $r=8, \alpha=16.0$ on `q_proj, v_proj` across all 6 layers. Trained **`61,440` parameters (0.143% of base model)** while base weights remained 100% frozen ($0.00\text{e+}00$ base grad). Validation NLL converged to **`1.4469` (PPL `4.25`)**, capturing **78.9% of full SFT gain** with **2,071x smaller checkpoint** (**`248.6 KB`** `lora_adapter.pt`), **2.18x higher training throughput** ($30,802\text{ tok/s}$ vs $14,150\text{ tok/s}$), and **$3.58\text{ GB}$ lower peak VRAM** ($15.54\text{ GB}$ vs $19.12\text{ GB}$).
+  - **Day 34 (Direct Preference Optimization - DPO on Sparse DeepSeekMoE)**: Aligned 42.8M Sparse DeepSeekMoE on 9,000 train / 500 val preference pairs from Hugging Face [`tanquangduong/TinyStories_Preference`](https://huggingface.co/datasets/tanquangduong/TinyStories_Preference). Step-0 loss matched $\ln(2) \approx 0.693147$. Validation DPO loss converged to **`1.26e-6`**, achieving **`100.0%` pairwise validation preference accuracy** with **`+17.84` implicit reward margin** ($r_\theta(x, y_w) - r_\theta(x, y_l)$) and zero dead experts. Reference policy strictly frozen ($0.00\text{e+}00$ grad). Checkpoint: `checkpoints/phase7_dpo_moe/best/best_model.pt` ($515.0\text{ MB}$).
+  - **Verification Suite**: Passed all 30 Phase 7 pre-flight checks (`scripts/verify_phase7.py`), all 15 master checks (`scripts/verify_all.py`), and all 157 unit tests (`pytest tests -v`).
+- **Current Position**: **End of Day 34 (DPO Preference Optimization Complete) $\longrightarrow$ Advancing to Day 35 (GRPO & Deterministic Verifier Reasoning Alignment on SVAMP/GSM8K)**!
 
 ---
 

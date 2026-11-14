@@ -11,7 +11,8 @@ import argparse
 import shutil
 from pathlib import Path
 
-ALLOWED_SUFFIXES = {".py", ".md", ".ipynb", ".yaml", ".yml", ".json", ".txt"}
+ALLOWED_SUFFIXES = {".py", ".md", ".ipynb", ".yaml", ".yml", ".json", ".txt", ".csv"}
+ALLOWED_EXACT_NAMES = {".gitignore", ".env", ".env.example"}
 TOP_LEVEL_EXCLUDED = {"data", "data_cache", "checkpoints", ".git", ".venv", ".pytest_cache", "wandb"}
 ANY_LEVEL_EXCLUDED = {"__pycache__", ".pytest_cache", ".git", "assets"}
 
@@ -51,7 +52,7 @@ def sync_code_to_upload(local_root: Path, upload_root: Path) -> int:
         # Exclude any level temporary directories (__pycache__, etc.)
         if any(part in ANY_LEVEL_EXCLUDED for part in rel.parts):
             continue
-        if src_path.suffix not in ALLOWED_SUFFIXES:
+        if src_path.suffix not in ALLOWED_SUFFIXES and src_path.name not in ALLOWED_EXACT_NAMES:
             continue
         dst_path = upload_root / rel
         dst_path.parent.mkdir(parents=True, exist_ok=True)

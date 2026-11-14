@@ -1,8 +1,10 @@
 # Design Specification for Future Phases 3–7
 
-Status: **proposed design, not implemented or empirically validated**. Reviewed against the local source and notebook cells on 2026-10-20.
+> **Historical Audit Note (2026-10-24)**: This document originated on 2026-10-20 as the future design proposal. As of 2026-10-24, **Phases 3, 4, 5, 6, and Phase 7 Days 32, 33, and 34 (SFT, LoRA & DPO) are FULLY IMPLEMENTED & EMPIRICALLY VALIDATED ON GPU**. See [`docs/roadmap.md`](roadmap.md), [`README.md`](../README.md), and [`docs/10_phase7_parameter_efficient_alignment.md`](10_phase7_parameter_efficient_alignment.md) for live telemetry and ground-truth checkpoint metadata.
+>
+> Status: **Phases 3–6 and Phase 7 (Days 32–34) Completed; Day 35 (GRPO Reasoning) Active**.
 
-This specification and the [future experiment protocol](future_experiments.md) govern future work in the [roadmap](roadmap.md). They supersede earlier forward-looking promises in the original design and notebook descriptions. Phase 1 and Phase 2 remain completed, frozen records: their roadmap sections, code behavior, notebooks, datasets, checkpoints, observations, and reported results must be preserved. This documentation revision does not execute training, migrate artifacts, or change implementation.
+This specification and the [future experiment protocol](future_experiments.md) govern work in the [roadmap](roadmap.md). Phase 1 and Phase 2 remain completed, frozen records: their roadmap sections, code behavior, notebooks, datasets, checkpoints, observations, and reported results are strictly preserved.
 
 ## 1. What the project actually contains
 
@@ -233,10 +235,17 @@ Compare small ranks such as 4, 8 and 16 under the same SFT budget. Verify merge/
 
 ### 7.3 DPO
 
-**Target Hugging Face Dataset**: [`Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2`](https://huggingface.co/datasets/Richard-Sieg-TH-Koln/anlp-tinystories-dpo-gpt2) (and `mr3haque/SLM-RL-Agents-Data` preference splits).
+> **Empirical Completion Status (2026-10-24)**: Day 34 DPO is **COMPLETED & EMPIRICALLY VALIDATED ON NVIDIA L4 GPU**.
+> - **Dataset**: [`tanquangduong/TinyStories_Preference`](https://huggingface.co/datasets/tanquangduong/TinyStories_Preference) (9,000 train / 500 val / 500 test pairs).
+> - **Invariants**: Verified Step-0 $\ln(2) \approx 0.693147$ fixture ($1.90\text{e-}9$ delta), completion-only log-prob masking, and strictly frozen reference policy ($0.00\text{e+}00$ reference gradient).
+> - **Empirical Milestones**: Best Val DPO Loss **`1.26e-6`**, **`100.0%`** pairwise preference accuracy ($0$ inversions), **`+17.84`** implicit reward margin, $185.35$ vs $68.94$ mean token length.
+> - **Checkpoint**: `checkpoints/phase7_dpo_moe/best/best_model.pt` ($515.0\text{ MB}$, `best_meta.json`).
+> - **Full Report & Telemetry**: See [`logs/observations/phase7_dpo_moe.md`](../logs/observations/phase7_dpo_moe.md) and [`docs/10_phase7_parameter_efficient_alignment.md`](10_phase7_parameter_efficient_alignment.md).
+
+**Target Hugging Face Dataset**: [`tanquangduong/TinyStories_Preference`](https://huggingface.co/datasets/tanquangduong/TinyStories_Preference) (Verified open Parquet format).
 * **Format**: Binarized preference triples: `(prompt, chosen, rejected)`.
 * **Task**: Chosen responses satisfy story prompt constraints (dialogue, vocabulary, moral conclusion); rejected responses contain hallucinations, rule violations, or ungrounded endings.
-* **Cohort Size**: 2,000 training pairs, 250 validation pairs, 250 test pairs.
+* **Cohort Size**: 9,000 training pairs, 500 validation pairs, 500 test pairs.
 
 Each record contains one prompt and complete chosen/rejected responses. Sum shifted completion-token log probabilities, including EOS under a fixed rule, and exclude prompt/padding. Avoid truncation that erases the preference or leaves an empty response.
 

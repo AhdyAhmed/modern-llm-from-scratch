@@ -13,7 +13,7 @@ import json
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -28,12 +28,16 @@ class CheckpointManager:
     Never creates latest or history folders.
     """
 
-    def __init__(self, checkpoints_root: Path):
+    def __init__(self, checkpoints_root: Union[str, Path], max_to_keep: int = 1, **kwargs):
         self.root = Path(checkpoints_root)
+        self.max_to_keep = max_to_keep
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _get_phase_dirs(self, phase_tag: str) -> Dict[str, Path]:
-        phase_dir = self.root / phase_tag
+        if self.root.name == phase_tag:
+            phase_dir = self.root
+        else:
+            phase_dir = self.root / phase_tag
         best_dir = phase_dir / "best"
         best_dir.mkdir(parents=True, exist_ok=True)
         return {
@@ -49,6 +53,57 @@ class CheckpointManager:
                 sub = p_dir / folder_name
                 if sub.exists() and sub.is_dir():
                     shutil.rmtree(sub, ignore_errors=True)
+
+    def save_best(
+        self,
+        model: nn.Module,
+        optimizer: Optional[torch.optim.Optimizer] = None,
+        step: int = 0,
+        val_loss: float = 0.0,
+        phase_tag: Optional[str] = None,
+        config: Optional[Any] = None,
+        scaler: Optional[Any] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+        **kwargs,
+    ) -> Dict[str, Any]:
+        """
+        Direct convenience method to save best checkpoint matching trainer contracts.
+        """
+        tag = phase_tag or (metadata.get("phase") if metadata else None) or self.root.name
+        dirs = self._get_phase_dirs(tag)
+        val_ppl = float(torch.exp(torch.tensor(min(20.0, val_loss))).item()) if val_loss is not None else None
+
+        meta = {
+            "phase_tag": tag,
+            "step": step,
+            "val_loss": round(val_loss, 4) if val_loss is not None else None,
+            "val_ppl": round(val_ppl, 2) if val_ppl is not None else None,
+            "timestamp_unix": time.time(),
+            **(metadata or {}),
+        }
+        if config is not None:
+            meta["config"] = config.__dict__ if hasattr(config, "__dict__") else config
+
+        best_json = dirs["best"] / "best_meta.json"
+        best_pt = dirs["best"] / "best_model.pt"
+
+        checkpoint_payload = {
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict() if optimizer else None,
+            "scaler_state_dict": scaler.state_dict() if scaler else None,
+            "config": config,
+            "meta": meta,
+        }
+        torch.save(checkpoint_payload, best_pt)
+        best_json.write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
+        self.clean_legacy_checkpoints(tag)
+
+        return {
+            "is_best": True,
+            "step": step,
+            "val_loss": val_loss,
+            "best_checkpoint": str(best_pt),
+        }
 
     def save(
         self,

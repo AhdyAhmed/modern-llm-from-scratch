@@ -581,14 +581,21 @@ class SFTTrainer:
 
 def audit_moe_routing(
     model: nn.Module,
-    data_loader: DataLoader,
+    data_loader: Optional[DataLoader] = None,
     max_sequences: int = 100,
     device: Union[str, torch.device] = "cpu",
+    val_loader: Optional[DataLoader] = None,
+    num_batches: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """
     Audits routing entropy and expert loads over up to max_sequences validation sequences.
     Accumulates token assignments across all sequences in data_loader, returning true aggregate metrics.
+    Supports standard LM dataloaders, SFT dataloaders, and DPO dataloaders.
     """
+    loader = data_loader if data_loader is not None else val_loader
+    if loader is None:
+        raise ValueError("Either 'data_loader' or 'val_loader' must be provided to audit_moe_routing.")
+
     model.eval()
     moe_layers = model.get_moe_layers() if hasattr(model, "get_moe_layers") else []
     if not moe_layers:
@@ -601,11 +608,17 @@ def audit_moe_routing(
     )
     layer_counts = [torch.zeros(num_experts, dtype=torch.float32, device=device) for _ in moe_layers]
     seqs_processed = 0
+    batches_processed = 0
 
     with torch.no_grad():
-        for batch in data_loader:
-            if isinstance(batch, dict) and "input_ids" in batch:
-                x = batch["input_ids"].to(device)
+        for batch in loader:
+            if isinstance(batch, dict):
+                if "input_ids" in batch:
+                    x = batch["input_ids"].to(device)
+                elif "chosen_input_ids" in batch:
+                    x = batch["chosen_input_ids"].to(device)
+                else:
+                    continue
             elif isinstance(batch, (list, tuple)):
                 x = batch[0].to(device)
             else:
@@ -619,7 +632,8 @@ def audit_moe_routing(
                     layer_counts[i] += layer.last_routing_stats.expert_counts.to(device=device, dtype=torch.float32)
 
             seqs_processed += B
-            if seqs_processed >= max_sequences:
+            batches_processed += 1
+            if seqs_processed >= max_sequences or (num_batches is not None and batches_processed >= num_batches):
                 break
 
     results = []

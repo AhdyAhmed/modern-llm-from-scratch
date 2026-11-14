@@ -74,6 +74,10 @@ class PromptTemplate:
             return f"{inst} "
         return f"{self.prefix}{inst}{self.separator}"
 
+    def format(self, instruction: str) -> str:
+        """Alias for format_prompt."""
+        return self.format_prompt(instruction)
+
     def format_full(self, instruction: str, response: str) -> str:
         """Formats the complete dialog sequence."""
         return f"{self.format_prompt(instruction)}{response.strip()}"
@@ -795,8 +799,26 @@ def resolve_hf_token(provided_token: Optional[str] = None) -> Optional[str]:
         token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
         if token:
             return token
-    except ImportError:
+    except Exception:
         pass
+
+    # Pure-Python fallback parsing of .env if python-dotenv is not installed
+    for env_candidate in [Path.cwd() / ".env", Path(__file__).resolve().parents[2] / ".env"]:
+        try:
+            if env_candidate.exists():
+                with open(env_candidate, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line.startswith("#") or not line:
+                            continue
+                        if "=" in line:
+                            k, v = line.split("=", 1)
+                            k, v = k.strip(), v.strip().strip("'\"")
+                            if k in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN") and v:
+                                os.environ[k] = v
+                                return v
+        except Exception:
+            pass
 
     # Check Google Colab userdata secrets if running in Colab
     try:

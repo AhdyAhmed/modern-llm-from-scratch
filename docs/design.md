@@ -281,16 +281,16 @@ To prevent code redundancy, eliminate copy-paste drift, and guarantee that earli
 
 | Subsystem | Central Base File (Shared Logic) | Phase-Specific Extension Files | Responsibility & Rule |
 | :--- | :--- | :--- | :--- |
-| **Configurations** | `configs/base.py` | `configs/phase1.py` ... `configs/phase7.py` | Central dataclass `ModelConfig` with validation; phase files define era presets. Re-exported via `src/config.py`. |
-| **Models** | `src/model/base.py` | `src/model/phase2_model.py` ... `phase7_model.py` | `BaseTransformerBlock` & `BaseGPTModel` (weight tying, scaled init, residual dispatch, KV logic); phase files define block layers. |
-| **Trainers** | `src/training/base_trainer.py` | `src/training/trainer_phase2.py` ... `trainer_phase7.py` | `BaseTrainer` handles precision (`bf16`/`fp16`/`fp32`), microbatch accumulation, independent eval RNG, checkpoint saving, telemetry; phase trainers hook phase-specific objectives. |
+| **Configurations** | `configs/base.py` | `configs/phase1.py` ... `configs/phase7.py`, `phase7_day34_dpo.py` | Central dataclass `ModelConfig` with validation; phase files define era presets. Re-exported via `src/config.py`. |
+| **Models** | `src/model/base.py` | `src/model/phase2_model.py` ... `phase7_model.py`, `phase7_day34_model.py` | `BaseTransformerBlock` & `BaseGPTModel` (weight tying, scaled init, residual dispatch, KV logic); phase files define block layers and DPO wrapper. |
+| **Trainers** | `src/training/base_trainer.py` | `src/training/trainer_phase2.py` ... `trainer_phase7.py`, `trainer_phase7_day34.py` | `BaseTrainer` handles precision (`bf16`/`fp16`/`fp32`), microbatch accumulation, independent eval RNG, checkpoint saving, telemetry; phase trainers hook phase-specific objectives. |
 | **Optimizers** | `src/training/optimizer_base.py` | `src/training/optimizer_phase3.py` ... `optimizer_phase6.py` | `partition_parameter_groups()`, `build_adamw_optimizer()`, fused detection; phase files provide thin aliases/specializations. |
 | **Benchmarks** | `src/training/benchmark_base.py` | `src/training/benchmark_phase2.py` ... `benchmark_phase7.py` | `run_isolated_benchmark()` provides warmup discarding, CUDA synchronization, and statistical latency aggregation. |
 | **Data Pipelines** | `src/data/base_dataset.py` | `src/data/phase1_data.py`, `phase2_data.py`, `phase7_data.py` | Memmap loading, causal offset slicing ($y = x[1:]$), padding collation; phase files implement dataset classes. |
-| **Post-Training** | `src/alignment/` | `src/alignment/dataset.py`, `src/alignment/trainer.py` | Common SFT collator, prompt masking fixtures; future DPO/LoRA/GRPO extensions subclass central bases. |
-| **Pre-Flight Audits** | `scripts/verify_common.py` | `scripts/verify_phase1.py` ... `scripts/verify_phase7.py` | Unified `run_check` and `execute_audit_suite`; each phase provides its self-contained pre-flight audit. |
-| **Master Audit** | `scripts/verify_all.py` | Aggregates all phase audits | Must pass 100% prior to any cloud GPU dispatch. |
-| **Unit Tests** | `tests/` | `tests/test_phase1_foundation.py` ... `test_phase7_sft.py` | Symmetrical test coverage across all 7 phases with zero test regression. |
+| **Post-Training** | `src/alignment/` | `src/alignment/dataset.py`, `trainer.py`, `lora.py`, `dpo.py` | Common SFT collator, prompt masking fixtures, LoRA wrappers, DPO loss formulation, and GRPO rollout framework. |
+| **Pre-Flight Audits** | `scripts/verify_common.py` | `scripts/verify_phase1.py` ... `scripts/verify_phase7.py`, `verify_phase7_day34.py` | Unified `run_check` and `execute_audit_suite`; each phase provides its self-contained pre-flight audit. |
+| **Master Audit** | `scripts/verify_all.py` | Aggregates all phase audits | Must pass 100% prior to any cloud GPU dispatch (15 master checks). |
+| **Unit Tests** | `tests/` | `tests/test_phase1_foundation.py` ... `test_phase7_day34_dpo.py` | Symmetrical test coverage across all 7 phases with zero test regression (157 unit tests). |
 
 ### 7.2 Protocol for Future AI Assistants and Developers
 
@@ -310,3 +310,34 @@ When continuing work in another chat or session:
    - Store secrets locally in `.env` (which is strictly ignored by `.gitignore`).
    - Provide clean `.env.example` templates with redacted placeholder values.
    - Resolve credentials at runtime using `resolve_hf_token()`, falling back to Google Colab userdata secrets (`from google.colab import userdata; userdata.get('HF_TOKEN')`) when running in cloud runtimes.
+
+---
+
+## 8. Phase 7 Post-Training Alignment Architecture (SFT, LoRA & DPO)
+
+Phase 7 defines the post-training alignment stack targeting the 42.8M parameter **Era 4 Sparse DeepSeekMoE** base model pre-trained in Phase 6.
+
+### 8.1 Supervised Fine-Tuning (SFT) with Strict Prompt Masking
+- **Causal Offset & Target Alignment**: SFT requires formatting inputs as `x = tokens[:-1]` and targets as `y = tokens[1:]`.
+- **Zero Prompt Gradient Leakage**: Prompt tokens are masked with label `-100`. The loss is evaluated strictly over assistant completion tokens:
+  $$\mathcal{L}_{\text{SFT}}(\theta) = -\frac{1}{|Y|} \sum_{t \in Y} \log \pi_\theta(y_t \mid x, y_{<t})$$
+  Verified with exact $0.00\text{e+}00$ backward gradient leakage onto prompt embeddings.
+- **Empirical Validation**: Converged from baseline NLL 1.8181 to **`1.3052` (PPL `3.69`)** on 5,000 instruction-story pairs (`checkpoints/phase7_sft_moe/best/best_model.pt`).
+
+### 8.2 Parameter-Efficient Fine-Tuning (LoRA on Sparse DeepSeekMoE)
+- **Low-Rank Decomposition**: Injects low-rank adapter matrices $W = W_0 + \frac{\alpha}{r} B A$, where $B \in \mathbb{R}^{d_{\text{out}} \times r}$ is initialized to zero and $A \in \mathbb{R}^{r \times d_{\text{in}}}$ is initialized from $\mathcal{N}(0, \sigma^2)$.
+- **Parameter Footprint**: With rank $r=8$ and $\alpha=16.0$ on `q_proj` and `v_proj` across all 6 Transformer layers, only **`61,440` parameters (0.143% of the base model)** are trained while $42.8\text{M}$ base parameters remain strictly frozen.
+- **In-Place Weight Merging**: Merges adapter weights into the base projections with zero inference latency overhead and numerical parity $< 6\times 10^{-8}$.
+- **Empirical Validation**: Converged to **`1.4469` (PPL `4.25`)**, capturing 78.9% of full SFT gain with a **`248.6 KB`** adapter checkpoint (2,071x compression).
+
+### 8.3 Direct Preference Optimization (DPO) Architecture
+- **Implicit Bradley-Terry Reward Parameterization**: DPO (Rafailov et al., 2023) reparameterizes the latent reward function directly through the policy $\pi_\theta$ and an immutable reference model $\pi_{\text{ref}}$:
+  $$r_\theta(x, y) = \beta \log \frac{\pi_\theta(y \mid x)}{\pi_{\text{ref}}(y \mid x)}$$
+- **Closed-Form Loss Objective**:
+  $$\mathcal{L}_{\text{DPO}}(\pi_\theta; \pi_{\text{ref}}) = -\mathbb{E}_{(x, y_w, y_l) \sim \mathcal{D}} \left[ \log \sigma \left( \beta \left( \log \frac{\pi_\theta(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)} - \log \frac{\pi_\theta(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)} \right) \right) \right]$$
+- **Step-0 Theoretical Invariant**: When $\pi_\theta \equiv \pi_{\text{ref}}$, the log ratios vanish and the loss equals:
+  $$\mathcal{L}_{\text{DPO}}\big|_{t=0} = -\log \sigma(0) = \ln(2) \approx 0.693147$$
+  Verified mathematically and empirically before optimization begins ($1.90\text{e-}9$ numerical discrepancy $< 1\text{e-}6$).
+- **Reference Policy Freezing**: The reference model is frozen with `requires_grad=False` and placed in `eval()` mode. Backpropagation produces strictly $0.00\text{e+}00$ reference gradient.
+- **Completion-Only Log-Probabilities**: All prompt tokens and padding positions are masked with label `-100`, computing $\log \pi(y \mid x)$ exclusively across response tokens to prevent prompt length bias.
+- **Empirical Validation**: Converged to **`1.26e-6`** loss, achieving **`100.0%` pairwise validation preference accuracy** and **`+17.84` implicit reward margin** across 150 optimization steps on NVIDIA L4 GPU (`checkpoints/phase7_dpo_moe/best/best_model.pt`).

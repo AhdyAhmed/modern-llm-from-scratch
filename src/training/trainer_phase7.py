@@ -4,7 +4,7 @@ Phase 7 Alignment Trainer Hub (src/training/trainer_phase7.py)
 Modular aggregation of Phase 7 trainers distributed by day:
 - Day 32: src/training/trainer_phase7_day32.py (SFTTrainer for full SFT with prompt masking)
 - Day 33: src/training/trainer_phase7_day33.py (LoRATrainer for low-rank adapter optimization)
-- Day 34: (Planned) DPOTrainer
+- Day 34: src/training/trainer_phase7_day34.py (DPOTrainer for direct preference optimization)
 - Day 35: (Planned) GRPOTrainer
 """
 
@@ -20,6 +20,11 @@ from src.training.trainer_phase7_day33 import (
     Phase7LoRATrainingConfig,
     TrainerPhase7Day33,
     TrainerPhase7LoRA,
+)
+from src.training.trainer_phase7_day34 import (
+    DPOTrainer,
+    Phase7DPOTrainingConfig,
+    TrainerPhase7Day34,
 )
 
 # Parity aliases across Phase 7
@@ -40,4 +45,8 @@ __all__ = [
     "TrainerPhase7Day33",
     "TrainerPhase7LoRA",
     "LoRATrainer",
+    # Day 34 DPO
+    "Phase7DPOTrainingConfig",
+    "TrainerPhase7Day34",
+    "DPOTrainer",
 ]

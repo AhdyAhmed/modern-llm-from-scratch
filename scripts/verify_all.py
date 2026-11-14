@@ -332,6 +332,48 @@ def check_phase7_day33_lora() -> str:
     )
 
 
+def check_phase7_day34_dpo() -> str:
+    import math
+    from configs.phase7_day34_dpo import Phase7DPOConfig
+    from src.alignment.dpo import compute_completion_logps, dpo_loss
+    from src.data.phase7_day34_dpo_data import check_hf_dataset_downloadable
+    from src.model.phase7_day34_model import build_phase7_dpo_model
+
+    # 1. Step-0 Identical Policy Invariant ln(2)
+    p_logp = torch.tensor([-2.0, -3.5])
+    r_logp = p_logp.clone()
+    res = dpo_loss(p_logp, p_logp, r_logp, r_logp, beta=0.1)
+    ln2 = math.log(2.0)
+    diff_ln2 = abs(res["loss"].item() - ln2)
+    assert diff_ln2 < 1e-5, f"Identical policy loss failed: {res['loss'].item()} vs {ln2}"
+
+    # 2. Reference gradient isolation
+    cfg = get_tiny_test_config(vocab_size=100, n_embd=32, n_head=2, block_size=16)
+    dpo_model = build_phase7_dpo_model(cfg, dpo_config=Phase7DPOConfig(beta=0.1))
+    c_ids = torch.randint(0, 100, (2, 8))
+    c_lbl = torch.randint(0, 100, (2, 8))
+    c_lbl[:, :3] = -100
+    r_ids = torch.randint(0, 100, (2, 8))
+    r_lbl = torch.randint(0, 100, (2, 8))
+    r_lbl[:, :3] = -100
+
+    out = dpo_model.forward_dpo(c_ids, c_lbl, r_ids, r_lbl)
+    out["loss"].backward()
+
+    ref_grads = [p.grad.abs().max().item() for p in dpo_model.reference_model.parameters() if p.grad is not None]
+    max_ref_grad = max(ref_grads) if ref_grads else 0.0
+    assert max_ref_grad == 0.0, f"Gradient leakage to reference policy: {max_ref_grad}"
+
+    # 3. Check dataset availability on Hugging Face
+    hf_stat = check_hf_dataset_downloadable("tanquangduong/TinyStories_Preference", split="test")
+    assert hf_stat["available"], f"Target dataset unavailable: {hf_stat}"
+
+    return (
+        f"DPO verified: Step-0 ln(2) diff: {diff_ln2:.2e} < 1e-5, reference grad strictly zero (0.00e+00), "
+        f"dataset 'tanquangduong/TinyStories_Preference' online (HTTP {hf_stat['http_code']})"
+    )
+
+
 def main():
     checks: List[Tuple[str, Callable[[], str]]] = [
         ("Causal Mask Gradient Isolation", check_causal_mask_gradient_isolation),
@@ -348,6 +390,7 @@ def main():
         ("Phase 6 Sparse DeepSeekMoE Verification", check_phase6_deepseek_moe),
         ("Phase 7 Day 32 Structured SFT with Prompt Masking", check_phase7_structured_sft),
         ("Phase 7 Day 33 LoRA Parameter-Efficient Adaptation", check_phase7_day33_lora),
+        ("Phase 7 Day 34 Direct Preference Optimization (DPO)", check_phase7_day34_dpo),
     ]
 
     ok = execute_audit_suite(

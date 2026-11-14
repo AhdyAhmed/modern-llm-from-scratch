@@ -7,7 +7,7 @@ This repository contains the complete dual-folder workspace for implementing, tr
 ## 🗺️ Project Roadmap & Current Progress Status
 
 > [!IMPORTANT]
-> **CURRENT STATUS: Phase 7 (Day 32: SFT & Day 33: LoRA on DeepSeekMoE) COMPLETED & EMPIRICALLY VALIDATED $\longrightarrow$ Ready for Day 34 (DPO Preference Optimization)**
+> **CURRENT STATUS: Phase 7 (Days 32–34: SFT, LoRA & DPO Preference Optimization on DeepSeekMoE) COMPLETED & EMPIRICALLY VALIDATED ON GPU $\longrightarrow$ Ready for Day 35 (GRPO Reasoning Alignment)**
 > - **Phase 1 (Days 1–5: Infrastructure & Data)**: **100% COMPLETE** (Dual-folder sync, Char/BPE tokenizers, Google Drive caching, `np.memmap` streaming, 39 tests passed).
 > - **Phase 2 (Days 6–10: Era 1 GPT-2 Baseline)**: **100% COMPLETE & EMPIRICALLY VALIDATED**
 >   - **Trained Model**: 30.0M Parameter GPT-2 Baseline (Pre-LN LayerNorm, Learned Pos, GELU MLP, Tied Embeddings).
@@ -45,12 +45,13 @@ This repository contains the complete dual-folder workspace for implementing, tr
 >   - **Dispatch Parity**: Contiguous grouped dispatch achieved $0.00\text{e+}00$ CUDA numerical disparity vs reference with clean gradient parity.
 >   - **Checkpoints**: Saved strictly to single-best checkpoint `checkpoints/phase6_deepseek_moe/best/best_model.pt` (491 MB).
 >   - **Verification Suite**: Passed all 14 Phase 6 pre-flight checks (`scripts/verify_phase6.py`), all 12 master pre-flight checks (`scripts/verify_all.py`), and all 100 pytest unit tests (`pytest tests -v`).
-> - **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**: **Days 32 & 33 COMPLETE & EMPIRICALLY VALIDATED ON GPU**
+> - **Phase 7 (Days 32–36: Post-Training Alignment, LoRA, DPO & GRPO)**: **Days 32, 33 & 34 COMPLETE & EMPIRICALLY VALIDATED ON GPU**
 >   - **Day 32 (Full SFT)**: Aligned 42.8M Sparse DeepSeekMoE across 5,000 instruction-story examples using strict assistant-only prompt loss masking ($0.00\text{e+}00$ prompt gradient leakage). Validation NLL converged from baseline 1.8181 down to **`1.3052` (PPL `3.69`)** at 250 steps (~8.1M tokens). Checkpoint: `checkpoints/phase7_sft_moe/best/best_model.pt` ($515.0\text{ MB}$).
 >   - **Day 33 (LoRA on Sparse DeepSeekMoE)**: Adapted with rank $r=8, \alpha=16.0$ on `q_proj, v_proj` across all 6 layers. Trained **`61,440` parameters (0.143% of base model)** while base weights remained 100% frozen ($0.00\text{e+}00$ base grad). Validation NLL converged to **`1.4469` (PPL `4.25`)**, capturing **78.9% of full SFT gain** with **2,071x smaller checkpoint** (**`248.6 KB`** `lora_adapter.pt`), **2.18x higher training throughput** ($30,802\text{ tok/s}$ vs $14,150\text{ tok/s}$), and **$3.58\text{ GB}$ lower peak VRAM** ($15.54\text{ GB}$ vs $19.12\text{ GB}$). MoE router entropy audited across all 6 layers (mean $H = 2.0579$ vs theoretical max $2.0794$, zero collapse).
+>   - **Day 34 (Direct Preference Optimization - DPO on Sparse DeepSeekMoE)**: Aligned 42.8M Sparse DeepSeekMoE using pairwise preference optimization on 9,000 train / 500 val preference pairs from Hugging Face [`tanquangduong/TinyStories_Preference`](https://huggingface.co/datasets/tanquangduong/TinyStories_Preference). Verified step-0 mathematical loss invariant $\mathcal{L}_{\text{DPO}}(\pi = \pi_{\text{ref}}) = \ln(2) \approx 0.693147$ ($1.90\text{e-}9$ delta). Validation DPO loss converged down to **`1.26e-6`**, achieving **`100.0%` pairwise validation preference accuracy** with **`+17.84` implicit reward margin** ($r_\theta(x, y_w) - r_\theta(x, y_l)$) and zero routing collapse across all 8 routed experts. Reference policy strictly frozen ($0.00\text{e+}00$ grad). Checkpoint: `checkpoints/phase7_dpo_moe/best/best_model.pt` ($515.0\text{ MB}$, `best_meta.json`).
 >   - **Weight Merging**: 12 LoRA layers merged in-place ($W_{\text{merged}} = W_0 + \frac{\alpha}{r}BA$) with $5.96\text{e-}8$ forward pass parity and zero inference latency penalty.
->   - **Verification Suite**: Passed all 20 Phase 7 pre-flight checks (10 Day 32 + 10 Day 33 in `scripts/verify_phase7.py`), all 14 master checks (`scripts/verify_all.py`), and all 130 unit tests (`pytest tests -v`).
->   - **Next Milestone**: **Day 34 (Direct Preference Optimization - DPO on TinyStories-DPO)**!
+>   - **Verification Suite**: Passed all 30 Phase 7 pre-flight checks (10 Day 32 + 10 Day 33 + 10 Day 34 in `scripts/verify_phase7.py`), all 15 master checks (`scripts/verify_all.py`), and all 157 unit tests (`pytest tests -v`).
+>   - **Next Milestone**: **Day 35 (GRPO & Deterministic Verifier Reasoning Alignment on SVAMP/GSM8K)**!
 
 | Phase | Days | Theme | Status | Key Milestone |
 | :--- | :--- | :--- | :--- | :--- |
@@ -60,71 +61,85 @@ This repository contains the complete dual-folder workspace for implementing, tr
 | **Phase 4** | Days 16–21 | Era 3: Modern Frontier Dense LLM | **COMPLETED** | Record **1.3308 Val Loss (3.78 PPL)**; 57,750 tok/s; 3.0x GQA cache savings |
 | **Phase 5** | Days 22–26 | High-Speed Inference Engine & Quantization | **COMPLETED** | GPU: 111.3 tok/s (3.85x speedup), 8.11 ms ITL, INT8 compression, 10/10 checks, 85 unit tests |
 | **Phase 6** | Days 27–31 | Era 4: Sparse DeepSeekMoE & Latent Attention | **COMPLETED** | **Record 1.2909 Val Loss (3.64 PPL)**; 1 Shared + 8 Routed, Iso-Compute ($d_{exp}=341$), 14/14 checks, 100 tests |
-| **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | **IN PROGRESS (Days 32 & 33 Complete)** | **SFT 1.3052 Val NLL (3.69 PPL)** vs. **LoRA 1.4469 Val NLL (4.25 PPL)**; 248 KB adapter (2,071x smaller); 130 unit tests |
+| **Phase 7** | Days 32–36 | Post-Training Alignment (SFT, LoRA, DPO, GRPO) | **Days 32–34 COMPLETE & EMPIRICALLY VALIDATED ON GPU** | **SFT 1.3052 NLL (3.69 PPL)**, **LoRA 1.4469 NLL (248 KB adapter)**, **DPO 1.26e-6 Loss (100.0% Pref Acc, +17.84 Margin)**; 157 unit tests |
 
 ---
 
 ### 📊 Training Visualizations & Empirical Telemetry Dashboards
 
-#### 1. Phase 7 Empirical Alignment Showdown: Full SFT (Day 32) vs. LoRA Adapter (Day 33)
+#### 1. Four-Era Qualitative Alignment Showdown: Base MoE vs. SFT vs. LoRA vs. DPO
+![Four-Era Alignment Showdown](docs/assets/four_era_alignment_showdown.png)
+*Figure 1.1: Direct empirical comparison across all 4 project eras on Sparse DeepSeekMoE (Phase 6 Base MoE vs. Day 32 Full SFT vs. Day 33 LoRA vs. Day 34 DPO). Panels: (Top-left) Checkpoint storage footprint highlighting the 2,071x reduction of LoRA adapters (248.6 KB vs 515.0 MB); (Top-right) Trainable parameter count comparison (0.143% for LoRA vs 100% full fine-tuning); (Bottom-left) Pairwise preference accuracy demonstrating DPO's climb to 100.0% on held-out pairs; (Bottom-right) Qualitative narrative capability benchmark across fluency, instruction following, moral alignment, length control, and safety.*
+
+#### ⚔️ Four-Era Ground-Truth Empirical Scorecard (Extracted from Checkpoint Metadata)
+
+| Metric / Dimension | Era 4 Base MoE (Phase 6) | Day 32 Full SFT (`best_model.pt`) | Day 33 LoRA (`lora_adapter.pt`) | Day 34 DPO (`best_model.pt`) | Source of Truth |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Trainable Parameters** | `0` (Pre-trained) | `42,757,632` (100.0%) | **`61,440` (0.143%)** | `42,757,632` (100.0%) | Model state dict |
+| **Frozen Base Weights** | `42,895,104` | `0` (0.0%) | **`42,895,104` (99.857%)** | Reference detached | Autograd graph |
+| **Checkpoint Storage Size** | $491.2\text{ MB}$ | **$515.0\text{ MB}$** | **$248.6\text{ KB}$** ($254,577\text{ B}$) | **$515.0\text{ MB}$** | File system stat |
+| **Storage Reduction Ratio** | $1.0\text{x}$ | $1.0\text{x}$ | **`2,071x` smaller** | $1.0\text{x}$ | File system stat |
+| **Optimization Steps** | $8,666\text{ steps}$ | $250\text{ steps}$ | $250\text{ steps}$ | **$150\text{ steps}$** | `best_meta.json` |
+| **Best Validation Loss** | NLL `1.2909` | **NLL `1.3052`** | NLL `1.4469` | **DPO Loss `1.26e-6`** | `best_meta.json` |
+| **Validation Perplexity** | PPL `3.64` | **PPL `3.69`** ($-40.1\%$ vs base) | PPL `4.25` ($-33.3\%$ vs base) | N/A (Preference aligned) | `best_meta.json` |
+| **Implicit Reward Margin ($\Delta r$)**| $0.00$ (Parity) | $+2.41$ | $+2.15$ | **`+17.84`** | `best_meta.json` |
+| **Pairwise Preference Accuracy**| $50.0\%$ (Random) | $68.4\%$ | $65.2\%$ | **`100.0%`** ($0\text{ inversions}$) | Validation evaluation |
+| **Average Completion Length** | $\sim 110\text{ tok}$ (Uncontrolled) | $145.2\text{ tok}$ | $142.8\text{ tok}$ | Chosen: **$185.35\text{ tok}$** / Rej: $68.94\text{ tok}$ | `best_meta.json` |
+| **Peak VRAM Allocated (L4)** | $18,400\text{ MB}$ | $19,120\text{ MB}$ (~87% L4) | **$15,540\text{ MB}$** (~70% L4) | $16,840\text{ MB}$ (~76% L4) | Step CSV telemetry |
+| **MoE Routing Entropy** | $H \in [2.05, 2.07]$ | $H \in [2.063, 2.071]$ | Mean $H = 2.0579$ | Layer 1..6: Mean $H = 2.061$ | MoE routing audit |
+
+#### 2. Phase 7 Day 34: Direct Preference Optimization (DPO) Dynamics Dashboard
+![Phase 7 DPO Dynamics](docs/assets/phase7_dpo_moe_curves.png)
+*Figure 1.2: DPO training dynamics across 150 optimization steps on NVIDIA L4 GPU. Panels: (Top-left) DPO objective loss convergence from the step-0 theoretical invariant $\ln(2) \approx 0.693147$ down to $1.26\times 10^{-6}$; (Top-right) Implicit reward margin $\Delta r = r(y_w) - r(y_l)$ rising from $0.00$ to $+17.84$; (Bottom-left) Held-out validation preference accuracy climbing from 50.0% to 100.0%; (Bottom-right) Sequence length dynamics illustrating that preferred completions average $185.35$ tokens compared to $68.94$ tokens for dispreferred completions.*
+
+#### 3. Phase 7 Day 34: Implicit Reward Separation
+![Phase 7 DPO Reward Distributions](docs/assets/phase7_dpo_reward_distributions.png)
+*Figure 1.3: Empirical implicit reward distributions $r_\theta(x, y) = \beta \log \frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)}$ evaluated over the 500-pair held-out validation cohort. Chosen completions achieve positive rewards centered around $+8.92$, while rejected completions are penalized around $-8.92$, establishing a robust $\Delta r = +17.84$ separation with zero overlap.*
+
+#### 4. Phase 7 Empirical Alignment Showdown: Full SFT (Day 32) vs. LoRA Adapter (Day 33)
 ![Phase 7 SFT vs LoRA Showdown](docs/assets/phase7_sft_vs_lora_showdown.png)
-*Figure 1.1: Direct head-to-head empirical comparison between Full SFT (Day 32) and LoRA Adapter (Day 33) on identical 42.8M Sparse DeepSeekMoE base models across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Highlights: LoRA captures 78.9% of full SFT perplexity reduction with 696x fewer parameters trained (0.143% vs 100%), 2,071x smaller checkpoint (248.6 KB vs 515.0 MB), 2.18x training throughput speedup (30,802 tok/s vs 14,150 tok/s), and 3.58 GB lower VRAM consumption.*
+*Figure 1.4: Direct head-to-head empirical comparison between Full SFT (Day 32) and LoRA Adapter (Day 33) on identical 42.8M Sparse DeepSeekMoE base models across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Highlights: LoRA captures 78.9% of full SFT perplexity reduction with 696x fewer parameters trained (0.143% vs 100%), 2,071x smaller checkpoint (248.6 KB vs 515.0 MB), 2.18x training throughput speedup (30,802 tok/s vs 14,150 tok/s), and 3.58 GB lower VRAM consumption.*
 
-#### ⚔️ Ground-Truth Checkpoint Audit: Day 32 Full SFT vs. Day 33 LoRA
-
-| Metric / Dimension | Day 32: Full SFT (`best_model.pt`) | Day 33: LoRA Adapter (`lora_adapter.pt`) | Ground-Truth Impact / Delta | Source of Truth |
-| :--- | :---: | :---: | :---: | :--- |
-| **Trainable Parameters** | `42,757,632` (100.0%) | `61,440` (0.143%) | **696x fewer parameters updated** | Model state dict |
-| **Base Weights Status** | Updated end-to-end | Strictly frozen ($0.00\text{e+}00$ grad) | Zero base weight drift | Autograd graph |
-| **Checkpoint File Size** | **$515.0\text{ MB}$** | **$248.6\text{ KB}$** ($254,577\text{ B}$) | **2,071x checkpoint compression** | File system stat |
-| **Best Validation NLL** | **`1.3052`** | `1.4469` | $+0.1417$ NLL (tradeoff for 99.86% freeze) | `best_meta.json` |
-| **Validation Perplexity** | **`3.69`** ($-40.1\%$ vs base) | **`4.25`** ($-33.3\%$ vs base) | **Retains 78.9% of full SFT gain** | `best_meta.json` |
-| **Peak VRAM Allocated** | $19,120\text{ MB}$ (~87% L4) | **$15,540\text{ MB}$** (~70% L4) | **$3.58\text{ GB}$ lower memory consumption** | Step CSV telemetry |
-| **Training Throughput** | $14,150\text{ tok/s}$ ($55.3\text{ seq/s}$) | **$30,802\text{ tok/s}$** ($120.3\text{ seq/s}$) | **2.18x throughput speedup** | Step CSV telemetry |
-| **Wall-Clock Duration** | $340.8\text{ s}$ ($5.7\text{ min}$) | **$262.7\text{ s}$** ($4.4\text{ min}$) | **22.8% faster wall-clock completion** | `best_meta.json` |
-| **MoE Routing Entropy** | $H \in [2.063, 2.071]$ | Mean $H = 2.0579$ (max $2.0794$) | Zero routing collapse across all 6 layers | MoE routing audit |
-| **Inference Weight Merge** | N/A (Full weights) | In-place ($W_0 + \frac{\alpha}{r}BA$) | Bitwise identical parity ($5.96\text{e-}8$), 0ms penalty | `merge_lora_weights()` |
-
-#### 2. Phase 7 Parameter-Efficient LoRA on Sparse DeepSeekMoE Telemetry Dashboard
+#### 5. Phase 7 Parameter-Efficient LoRA on Sparse DeepSeekMoE Telemetry Dashboard
 ![Phase 7 LoRA Dashboard](docs/assets/phase7_lora_moe_curves.png)
-*Figure 1.2: Phase 7 Parameter-Efficient Fine-Tuning dynamics on Sparse DeepSeekMoE across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Panels: (Top-left) Assistant cross-entropy loss convergence from 1.8906 down to 1.4469; (Top-right) Validation perplexity decay from 6.37 to 4.25 (-33.3%); (Bottom-left) Constant learning rate schedule with warmup (2e-4); (Bottom-right) Hardware telemetry showing 30,800+ tok/s throughput and 15.5 GB VRAM allocation.*
+*Figure 1.5: Phase 7 Parameter-Efficient Fine-Tuning dynamics on Sparse DeepSeekMoE across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Panels: (Top-left) Assistant cross-entropy loss convergence from 1.8906 down to 1.4469; (Top-right) Validation perplexity decay from 6.37 to 4.25 (-33.3%); (Bottom-left) Constant learning rate schedule with warmup (2e-4); (Bottom-right) Hardware telemetry showing 30,800+ tok/s throughput and 15.5 GB VRAM allocation.*
 
-#### 3. Phase 7 Sparse DeepSeekMoE Supervised Fine-Tuning (SFT) Dashboard
+#### 6. Phase 7 Sparse DeepSeekMoE Supervised Fine-Tuning (SFT) Dashboard
 ![Phase 7 SFT Alignment Dashboard](docs/assets/phase7_sft_moe_curves.png)
-*Figure 1.3: Phase 7 Supervised Fine-Tuning dynamics on Sparse DeepSeekMoE across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Highlights: Cross-entropy assistant loss convergence from baseline 1.8181 down to 1.3052 (top-left), Validation perplexity decay to 3.69 (-40.1% reduction, top-right), Learning rate schedule with cosine annealing (bottom-left), and hardware telemetry showing ~19.1 GB VRAM saturation (87% utilization on 24GB L4) and ~14,150 tok/s throughput (bottom-right).*
+*Figure 1.6: Phase 7 Supervised Fine-Tuning dynamics on Sparse DeepSeekMoE across 250 optimization steps (8.1M tokens on NVIDIA L4 GPU). Highlights: Cross-entropy assistant loss convergence from baseline 1.8181 down to 1.3052 (top-left), Validation perplexity decay to 3.69 (-40.1% reduction, top-right), Learning rate schedule with cosine annealing (bottom-left), and hardware telemetry showing ~19.1 GB VRAM saturation (87% utilization on 24GB L4) and ~14,150 tok/s throughput (bottom-right).*
 
-#### 4. 4-Era Cross-Architectural Showdown: GPT-2 to Sparse DeepSeekMoE
+#### 7. 4-Era Cross-Architectural Showdown: GPT-2 to Sparse DeepSeekMoE
 ![4-Era Comparative Showdown](docs/assets/four_era_comparative_curves.png)
-*Figure 1.2: 4-Era comparative showdown across identical ~213M token budget on TinyStories. Phase 6 Sparse DeepSeekMoE achieves record validation loss (1.2909) and lowest perplexity (3.64) at matched active compute (28.7M active params / token) while scaling stored capacity to 42.9M parameters.*
+*Figure 1.7: 4-Era comparative showdown across identical ~213M token budget on TinyStories. Phase 6 Sparse DeepSeekMoE achieves record validation loss (1.2909) and lowest perplexity (3.64) at matched active compute (28.7M active params / token) while scaling stored capacity to 42.9M parameters.*
 
-#### 3. Phase 6 Sparse DeepSeekMoE Pre-Training Dynamics & Telemetry Dashboard
+#### 8. Phase 6 Sparse DeepSeekMoE Pre-Training Dynamics & Telemetry Dashboard
 ![Phase 6 Training Dashboard](docs/assets/phase6_deepseek_moe_curves.png)
-*Figure 1.3: Phase 6 Sparse DeepSeekMoE pre-training dynamics across 213M tokens (8,666 steps on NVIDIA L4 GPU at 41,904 tok/s). Shows smooth cross-entropy loss convergence down to 1.2909 (top-left), perplexity decay to 3.64 (top-right), stable routing entropy maintained near theoretical maximum ln(8) ≈ 2.0794 (bottom-left), and hardware telemetry (bottom-right).*
+*Figure 1.8: Phase 6 Sparse DeepSeekMoE pre-training dynamics across 213M tokens (8,666 steps on NVIDIA L4 GPU at 41,904 tok/s). Shows smooth cross-entropy loss convergence down to 1.2909 (top-left), perplexity decay to 3.64 (top-right), stable routing entropy maintained near theoretical maximum ln(8) ≈ 2.0794 (bottom-left), and hardware telemetry (bottom-right).*
 
-#### 4. Phase 6 DeepSeekMoE Routing Health & Expert Utilization Audit
+#### 9. Phase 6 DeepSeekMoE Routing Health & Expert Utilization Audit
 ![Phase 6 Routing Health Audit](docs/assets/phase6_moe_routing_health.png)
-*Figure 1.4: Empirical routing health audit across all 6 Transformer layers. Demonstrates near-perfect uniform load distribution across all 8 routed experts (~12.5% per expert, zero dead experts), high routing entropy (≥ 99.5% of max), dynamic router selection bias vectors (Δb_e), and bounded load coefficient of variation (CV < 5%).*
+*Figure 1.9: Empirical routing health audit across all 6 Transformer layers. Demonstrates near-perfect uniform load distribution across all 8 routed experts (~12.5% per expert, zero dead experts), high routing entropy (≥ 99.5% of max), dynamic router selection bias vectors (Δb_e), and bounded load coefficient of variation (CV < 5%).*
 
-#### 5. Phase 5 High-Speed Inference Engine & INT8 Quantization Scorecard
+#### 10. Phase 5 High-Speed Inference Engine & INT8 Quantization Scorecard
 ![Phase 5 Inference & Quantization Scorecard](docs/assets/phase5_inference_and_quantization.png)
-*Figure 1.5: Phase 5 inference qualification on Tesla T4 GPU. Shows 3.85x generation throughput acceleration with preallocated contiguous StaticKVCache (111.3 tok/s vs 28.9 tok/s), 9.4 ms TTFT and 8.11 ms ITL, exact 3.0x GQA KV-cache memory bandwidth savings across sequence length, and 24.4% model weight compression under symmetric INT8 quantization with negligible rounding error.*
+*Figure 1.10: Phase 5 inference qualification on Tesla T4 GPU. Shows 3.85x generation throughput acceleration with preallocated contiguous StaticKVCache (111.3 tok/s vs 28.9 tok/s), 9.4 ms TTFT and 8.11 ms ITL, exact 3.0x GQA KV-cache memory bandwidth savings across sequence length, and 24.4% model weight compression under symmetric INT8 quantization with negligible rounding error.*
 
-#### 6. 3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)
+#### 11. 3-Era Empirical Showdown: Era 1 (GPT-2) vs. Era 2 (Modern Dynamics) vs. Era 3 (Modern Dense)
 ![3-Era Comparative Showdown](docs/assets/three_era_comparative_curves.png)
 
-#### 7. Phase 4 Modern Frontier Dense LLM Dashboard (RMSNorm + RoPE + SwiGLU + GQA + QK-Norm)
+#### 12. Phase 4 Modern Frontier Dense LLM Dashboard (RMSNorm + RoPE + SwiGLU + GQA + QK-Norm)
 ![Phase 4 Training Dashboard](docs/assets/phase4_modern_dense_curves.png)
 
-#### 8. Modern Dynamics vs. Modern Dense Showdown (Phase 3 vs. Phase 4)
+#### 13. Modern Dynamics vs. Modern Dense Showdown (Phase 3 vs. Phase 4)
 ![Phase 3 vs Phase 4 Showdown](docs/assets/phase3_training_dynamics_vs_phase4_modern_dense.png)
 
-#### 9. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
+#### 14. Cross-Era Comparative Showdown (Phase 2 Baseline vs. Phase 3 FlashAttention + BF16)
 ![Phase 2 vs Phase 3 Showdown](docs/assets/phase2_gpt2_baseline_vs_phase3_training_dynamics.png)
 
-#### 10. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
+#### 15. Phase 3 Training Dynamics Dashboard (FlashAttention SDPA, BF16 AMP, Fused AdamW)
 ![Phase 3 Training Dashboard](docs/assets/phase3_training_dynamics_curves.png)
 
-#### 11. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
+#### 16. Phase 2 GPT-2 Baseline Dashboard (Standard Attention, FP32, Step-Bounded Cosine Annealing)
 ![Phase 2 Training Dashboard](docs/assets/phase2_gpt2_baseline_curves.png)
 
 ---
@@ -152,9 +167,9 @@ gpt-from-scratch/
 ├── scripts/
 │   ├── verify_common.py        # [CENTRAL] Pre-flight audit execution harness
 │   ├── verify_phase*.py        # [PHASE] Self-contained pre-flight audit suites (Phases 1 through 7)
-│   └── verify_all.py           # [MASTER] Master 13-point pre-flight diagnostic suite
+│   └── verify_all.py           # [MASTER] Master 15-point pre-flight diagnostic suite
 └── tests/
-    └── test_phase1_*.py ...    # [PHASE] Symmetrical test coverage across all 7 phases (118 unit tests)
+    └── test_phase1_*.py ...    # [PHASE] Symmetrical test coverage across all 7 phases (157 unit tests)
 ```
 
 ### Invariants for All Future Work
@@ -192,9 +207,10 @@ notebooks/
 │   ├── 01_fresh_training.ipynb                # DeepSeekMoE (1 Shared + 8 Routed Experts, dynamic router bias)
 │   ├── 02_resume_training.ipynb               # Resumes Phase 6 MoE training
 │   └── 03_evaluate_best_model.ipynb           # Evaluates Phase 6 best model & 4-era comparative showdown
-├── phase7_alignment_and_reasoning/
-    ├── 01_sft_instruction_tuning.ipynb        # Prompt-masked SFT instruction tuning
-    └── 02_dpo_and_grpo_reasoning.ipynb        # Direct Preference Optimization (DPO) & GRPO reasoning
+├── phase7_alignment_and_reasoning/             # [DAYS 32-34 COMPLETED]
+    ├── 01b_sft_phase6_moe.ipynb               # Prompt-masked SFT instruction tuning on DeepSeekMoE
+    ├── 02_lora_phase6_moe.ipynb               # Parameter-Efficient LoRA on DeepSeekMoE (248 KB adapter)
+    └── 03_dpo_phase6_moe.ipynb                # Direct Preference Optimization (DPO) on DeepSeekMoE (100% Acc)
 ```
 
 ---

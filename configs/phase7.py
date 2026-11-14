@@ -4,12 +4,13 @@ Phase 7 Configuration Hub: Post-Training Alignment & Reasoning (configs/phase7.p
 Modular aggregation of Phase 7 configurations distributed by day:
 - Day 32: configs/phase7_day32_sft.py (Supervised Fine-Tuning with prompt masking)
 - Day 33: configs/phase7_day33_lora.py (LoRA adapters vs full SFT comparison)
-- Day 34: (Planned) DPO preference optimization
+- Day 34: configs/phase7_day34_dpo.py (Direct Preference Optimization - DPO)
 - Day 35: (Planned) GRPO reasoning
 """
 
 from configs.phase7_day32_sft import Phase7AlignmentConfig, Phase7SFTConfig
 from configs.phase7_day33_lora import Phase7LoRAConfig, get_lora_sweep_configs
+from configs.phase7_day34_dpo import Phase7DPOConfig
 
 __all__ = [
     # Day 32 SFT
@@ -18,4 +19,6 @@ __all__ = [
     # Day 33 LoRA
     "Phase7LoRAConfig",
     "get_lora_sweep_configs",
+    # Day 34 DPO
+    "Phase7DPOConfig",
 ]

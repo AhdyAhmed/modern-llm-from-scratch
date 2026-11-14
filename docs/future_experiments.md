@@ -1,8 +1,10 @@
 # Experiment and Acceptance Protocol for Future Phases 3–7
 
-Status: **proposed protocol; not implemented or empirically validated**. Source review date: 2026-10-20.
+> **Historical Audit Note (2026-10-24)**: This protocol was established on 2026-10-20 to govern future acceptance criteria. As of 2026-10-24, **Phases 3, 4, 5, 6, and Phase 7 Days 32, 33, and 34 (SFT, LoRA & DPO) have satisfied all acceptance gates and are EMPIRICALLY VALIDATED ON GPU**. See [`docs/roadmap.md`](roadmap.md) and [`README.md`](../README.md) for live telemetry and ground-truth checkpoint metadata.
+>
+> Status: **Phases 3–6 and Phase 7 (Days 32–34) Completed; Day 35 (GRPO Reasoning) Active**.
 
-Use this protocol with the [future phase design](future_phase_design.md) and [roadmap](roadmap.md). It defines how future implementations earn completion evidence. It does not authorize training during this documentation revision.
+Use this protocol with the [future phase design](future_phase_design.md) and [roadmap](roadmap.md). It defines how implementations earn completion evidence.
 
 ## 1. Preserve the completed baseline
 
